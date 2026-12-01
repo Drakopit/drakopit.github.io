@@ -21,6 +21,7 @@ import { ActiveSession, EndSession, MmoClient, NormalizeServerUrl, StartSession 
 import { CampaignFromServer, RemoteLink } from '../net/RemoteLink.js';
 import { RemoteActions } from '../net/RemoteActions.js';
 import { HeroNameProblem } from '../net/AccountRules.js';
+import { ExistingSpawner, LocalSpawner, PackClock, ResetLocalSpawners } from '../data/LocalSpawns.js';
 
 const NetworkStorageKey = 'highland-network-v1';
 
@@ -133,7 +134,7 @@ export class HighlandLevel extends Level3D {
         this.environment = this.AddEntity(new HighlandEnvironment(this.scene, this.grid, surfaces, water));
         this.pawns = [];
         if (this.isBattleScene) {
-            this.InitializeBattle(this.sceneParams.encounterId);
+            this.InitializeBattle(this.sceneParams.encounterId, this.sceneParams.pack);
         }
         else {
             this.player = this.AddEntity(new TacticalPawn(this.grid, this.scene, this.HeroDefinition()));
@@ -141,7 +142,6 @@ export class HighlandLevel extends Level3D {
             this.vendors = this.CreateVendors();
             this.shopkeeper = this.vendors[0] ?? null;
             this.groupLeaders = this.CreateGroupLeaders();
-            this.groupLeader = this.groupLeaders[0] ?? null;
         }
         this.hoveredEncounter = null;
         this.exploreRoute = null;
@@ -218,6 +218,7 @@ export class HighlandLevel extends Level3D {
 
     SignOut() {
         EndSession();
+        ResetLocalSpawners();
         ResetGameDataSource();
         this.signedIn = false;
         if (this.exploring === 'creation') this.turn.message = 'Signed out.';
@@ -286,6 +287,11 @@ export class HighlandLevel extends Level3D {
         this.remote = null;
         this.signedIn = false;
         this.actions = new HighlandActions(this);
+        // The server's packs go with it; this browser's spawner takes over.
+        if (this.serverSpawns && this.exploring === 'explore') {
+            for (const pawn of [...this.groupLeaders]) this.RemovePack(pawn.pack?.id);
+            this.CreateGroupLeaders();
+        }
     }
 
     CreateGhost(definition) {
@@ -348,23 +354,32 @@ export class HighlandLevel extends Level3D {
         return (this.zone.vendors ?? []).map(vendor => this.CreateShopkeeper(vendor));
     }
 
-    CreateGroupLeader(encounter = this.zone.encounters?.[0]) {
-        if (!encounter || this.campaign.clearedZones.has(encounter.id)) return null;
-        let spawn = encounter;
-        if (this.player.stats.col === encounter.col && this.player.stats.row === encounter.row) {
-            const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-            spawn = directions.map(([dx, dy]) => this.grid.Get(encounter.col + dx, encounter.row + dy))
-                .find(tile => tile && Math.abs(tile.h - this.grid.Get(encounter.col, encounter.row).h) <= 1
-                    && !(this.zone.encounters ?? []).some(other => other !== encounter && other.col === tile.col && other.row === tile.row)
-                    && !(this.zone.structures ?? []).some(item => item.col === tile.col && item.row === tile.row)) ?? encounter;
-        }
-        const leader = this.AddEntity(new TacticalPawn(this.grid, this.scene, {
-            id: `group-${encounter.id}`,
+    /**
+     * The zone's packs as pawns: from this browser's spawner (see LocalSpawns), until a server that
+     * runs its own sends them (`UseServerSpawns`).
+     */
+    CreateGroupLeaders() {
+        this.groupLeaders = [];
+        this.serverSpawns = false;
+        this.packSpawner = this.zone.encounters?.length ? LocalSpawner(this.zone, this.grid, this.campaign.clearedZones) : null;
+        if (!this.packSpawner) return this.groupLeaders;
+        const now = PackClock();
+        for (const pack of this.packSpawner.List(now)) this.AddPack(pack);
+        this.ApplySpawns(this.packSpawner.Tick(now, [this.player.stats]));
+        return this.groupLeaders;
+    }
+
+    /** A pack's pawn: its encounter's leader model, standing for the whole (varied) pack. */
+    CreatePackPawn(pack, authoritative = false) {
+        const encounter = this.zone.encounters?.find(entry => entry.id === pack.encounterId);
+        if (!encounter) return null;
+        const pawn = this.AddEntity(new TacticalPawn(this.grid, this.scene, {
+            id: `pack-${pack.id}`,
             name: encounter.name,
             encounterId: encounter.id,
             team: 'neutral',
-            col: spawn.col,
-            row: spawn.row,
+            col: pack.col,
+            row: pack.row,
             facing: 2,
             hp: 1,
             maxHp: 1,
@@ -376,15 +391,64 @@ export class HighlandLevel extends Level3D {
             color: { golem: '#b88463', slime: '#82bf81', wolf: '#66758b', wisp: '#c7764e' }[encounter.leaderStyle],
             visualStyle: encounter.leaderStyle,
         }));
-        leader.patrolOrigin = { col: encounter.col, row: encounter.row };
-        leader.patrolDelay = 2;
-        leader.patrolStep = 0;
-        return leader;
+        /** The pack as the spawner sees it; `authoritative` when a server runs it. */
+        pawn.pack = { ...pack, authoritative };
+        return pawn;
     }
 
-    CreateGroupLeaders() {
-        return (this.zone.encounters ?? [this.zone.encounter].filter(Boolean))
-            .map(encounter => this.CreateGroupLeader(encounter)).filter(Boolean);
+    PackPawn(packId) {
+        return this.groupLeaders?.find(pawn => pawn.pack?.id === packId) ?? null;
+    }
+
+    AddPack(pack, authoritative = false) {
+        this.RemovePack(pack.id);
+        const pawn = this.CreatePackPawn(pack, authoritative);
+        if (pawn) this.groupLeaders.push(pawn);
+        return pawn;
+    }
+
+    RemovePack(packId) {
+        const index = this.groupLeaders?.findIndex(pawn => pawn.pack?.id === packId) ?? -1;
+        if (index < 0) return;
+        this.RemoveEntity(this.groupLeaders.splice(index, 1)[0]);
+    }
+
+    /** A pack steps (one tile, animated) or, when it moved further while unseen, appears there. */
+    MovePack({ id, col, row, stars }) {
+        const pawn = this.PackPawn(id);
+        if (!pawn) return;
+        Object.assign(pawn.pack, { col, row }, stars === undefined ? {} : { stars });
+        if (pawn.travel.path.length) pawn.travel.Snap();
+        const path = FindPath(this.grid, pawn.stats, { col, row });
+        if (path?.length === 1) pawn.travel.Follow(path);
+        else {
+            pawn.stats.col = col;
+            pawn.stats.row = row;
+            pawn.travel.Snap();
+        }
+    }
+
+    /** `spawn.add` / `spawn.move` / `spawn.gone` events, from the local spawner or the server. */
+    ApplySpawns(events, authoritative = false) {
+        for (const event of events) {
+            if (event.t === 'spawn.add') this.AddPack(event.pack, authoritative);
+            else if (event.t === 'spawn.move') this.MovePack(event);
+            else if (event.t === 'spawn.gone') this.RemovePack(event.id);
+        }
+    }
+
+    /** The server runs this zone's packs: its list replaces the local ones. */
+    UseServerSpawns(packs) {
+        if (this.exploring !== 'explore' || !Array.isArray(packs)) return;
+        for (const pawn of [...(this.groupLeaders ?? [])]) this.RemovePack(pawn.pack?.id);
+        this.groupLeaders ??= [];
+        this.packSpawner = null;
+        this.serverSpawns = true;
+        for (const pack of packs) this.AddPack(pack, true);
+    }
+
+    ApplyServerSpawns(events) {
+        if (this.serverSpawns && this.exploring === 'explore') this.ApplySpawns(events, true);
     }
 
     GroupLeaders() {
@@ -400,34 +464,27 @@ export class HighlandLevel extends Level3D {
             Math.abs(tile.col - group.stats.col) + Math.abs(tile.row - group.stats.row) <= 1) ?? null;
     }
 
-    UpdatePatrols(dt) {
-        if (this.exploring !== 'explore' || this.hud.panel || this.player.travel.path.length) return;
-        const groups = this.GroupLeaders();
-        for (const group of groups) {
-            if (group.travel.path.length) continue;
-            group.patrolDelay -= dt;
-            if (group.patrolDelay > 0) continue;
-            group.patrolDelay = 2.5;
-            const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-            const offset = group.patrolStep++;
-            for (let attempt = 0; attempt < directions.length; attempt++) {
-                const [dx, dy] = directions[(offset + attempt) % directions.length];
-                const tile = this.grid.Get(group.stats.col + dx, group.stats.row + dy);
-                if (!tile || Math.abs(tile.col - group.patrolOrigin.col) + Math.abs(tile.row - group.patrolOrigin.row) > 2
-                    || Math.abs(tile.col - this.player.stats.col) + Math.abs(tile.row - this.player.stats.row) <= 1
-                    || groups.some(other => other !== group && (other.stats.col === tile.col && other.stats.row === tile.row
-                        || other.travel.path.some(step => step.col === tile.col && step.row === tile.row)))
-                    || this.IsShopkeeperTile(tile)
-                    || (this.zone.structures ?? []).some(structure => structure.col === tile.col && structure.row === tile.row)
-                    || (this.zone.portals ?? [this.zone.portal, this.zone.returnPortal]).some(portal => portal?.col === tile.col && portal?.row === tile.row))
-                    continue;
-                const path = FindPath(this.grid, group.stats, tile);
-                if (path?.length === 1) {
-                    group.travel.Follow(path);
-                    break;
-                }
-            }
-        }
+    /** Packs appear, roam and age on the local spawner's clock (paused while the hero walks or reads a panel). */
+    UpdatePacks() {
+        if (this.exploring !== 'explore' || !this.packSpawner || this.hud.panel || this.player.travel.path.length) return;
+        this.ApplySpawns(this.packSpawner.Tick(PackClock(), [this.player.stats]));
+    }
+
+    /** The pack a battle is fought against leaves the map (null: a scripted battle, no pack). */
+    EngagePack(packId) {
+        const pawn = this.PackPawn(packId);
+        if (!pawn) return null;
+        if (pawn.pack.authoritative) return { ...pawn.pack };
+        const pack = this.packSpawner?.Engage(packId, PackClock()) ?? null;
+        this.RemovePack(packId);
+        return pack;
+    }
+
+    /** The battle is over: a lost one puts the pack back (stars kept), a won one leaves its timed replacement. */
+    ReleasePack(won) {
+        if (!this.pack || this.packReleased || this.pack.authoritative) return;
+        this.packReleased = true;
+        ExistingSpawner(this.zone.id)?.Release(this.pack.id, { won }, PackClock());
     }
 
     GetVendorAtTile(tile) {
@@ -636,7 +693,7 @@ export class HighlandLevel extends Level3D {
         if (!group || this.exploring !== 'explore') return false;
         const leader = group.stats;
         if (Math.abs(this.player.stats.col - leader.col) + Math.abs(this.player.stats.row - leader.row) <= 1) {
-            this.StartBattle(leader.encounterId ?? this.zone.id);
+            this.StartBattle(leader.encounterId ?? this.zone.id, group.pack?.id);
             return true;
         }
         const neighbors = [[0, -1], [1, 0], [0, 1], [-1, 0]]
@@ -686,7 +743,7 @@ export class HighlandLevel extends Level3D {
         this.remote?.Moved(this.player.stats);
         const group = this.GroupNear(tile);
         if (group) {
-            this.StartBattle(group.stats.encounterId ?? this.zone.id);
+            this.StartBattle(group.stats.encounterId ?? this.zone.id, group.pack?.id);
             return;
         }
         if (this.CanInteractShopkeeper())
@@ -695,10 +752,13 @@ export class HighlandLevel extends Level3D {
             this.turn.message = `${this.zone.name} · ${this.zone.subtitle}`;
     }
 
-    StartBattle(encounterId) {
+    /** Loads the battlefield for `encounterId`, against the pack `packId` when one was engaged on the map. */
+    StartBattle(encounterId, packId = null) {
         if (!['explore', 'battle'].includes(this.exploring)) return false;
         const encounter = this.zone.encounters.find(entry => entry.id === encounterId);
         if (!encounter) throw new RangeError(`Unknown encounter in ${this.zone.id}: ${encounterId}`);
+        // A restart keeps the pack the battle began with.
+        const pack = this.exploring === 'battle' ? this.pack ?? null : packId ? this.EngagePack(packId) : null;
         if (this.exploring === 'explore') {
             this.campaign.SyncHero(this.player.stats);
             this.returnPosition = { zoneId: this.zone.id, col: this.player.stats.col, row: this.player.stats.row };
@@ -708,17 +768,22 @@ export class HighlandLevel extends Level3D {
             campaign: this.campaign.SaveData(),
             zoneId: this.zone.id,
             encounterId,
+            pack,
             returnPosition: this.returnPosition,
             controlSettings: this.controlSettings,
         });
         return true;
     }
 
-    InitializeBattle(encounterId) {
+    InitializeBattle(encounterId, pack = this.sceneParams?.pack ?? null) {
         const encounter = this.zone.encounters.find(entry => entry.id === encounterId);
         if (!encounter) throw new RangeError(`Unknown encounter in ${this.zone.id}: ${encounterId}`);
         this.encounterId = encounterId;
-        const units = BuildBattleUnits(this.battleData, encounter, this.campaign, { partyControlEnabled: this.partyControlEnabled });
+        this.pack = pack;
+        this.packReleased = false;
+        // The pack's own (varied) monsters, unless a server that does not know about packs decides the battle.
+        const fight = pack?.composition?.length && (pack.authoritative || !ActiveSession()) ? { ...encounter, composition: pack.composition } : encounter;
+        const units = BuildBattleUnits(this.battleData, fight, this.campaign, { partyControlEnabled: this.partyControlEnabled });
         this.pawns = units.map(unit => this.AddEntity(new TacticalPawn(this.grid, this.scene, unit)));
         this.player = this.pawns[0];
         this.turn.grid = this.grid;
@@ -745,6 +810,7 @@ export class HighlandLevel extends Level3D {
     FinishBattle() {
         if (this.exploring !== 'battle' || this.resultHandled || !this.turn.result) return;
         if (this.remote) return this.FinishRemoteBattle();
+        this.ReleasePack(this.turn.result === 'VICTORY');
         if (this.turn.result === 'VICTORY') {
             const { levels, experience, gold } = this.lootResult ?? this.actions.Loot();
             this.resultHandled = true;
@@ -771,6 +837,7 @@ export class HighlandLevel extends Level3D {
             return;
         }
         this.turn.result = settled.result;
+        this.ReleasePack(settled.result === 'VICTORY');
         this.campaign = CampaignFromServer(settled.save);
         this.serverSave = settled.save;
         this.resultHandled = true;
@@ -1060,7 +1127,7 @@ export class HighlandLevel extends Level3D {
         this.UpdateCamera(dt);
         if (!this.hud.help.visible)
             super.OnUpdate(dt);
-        if (!this.hud.help.visible) this.UpdatePatrols(dt);
+        if (!this.hud.help.visible) this.UpdatePacks();
         this.remote?.Update(dt);
         if (this.exploring === 'battle') this.FinishBattle();
         if (this.exploring === 'explore') this.campaign.SyncHero(this.player.stats);

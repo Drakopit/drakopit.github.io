@@ -1,4 +1,5 @@
 import { ChatLine } from './ChatLine.js';
+import { CycleChannel, ParseChatInput } from './ChatInput.js';
 
 /**
  * What the online panels show: chat tabs, the party, the guild, an open trade, the vault and
@@ -6,9 +7,8 @@ import { ChatLine } from './ChatLine.js';
  * only reads it. No engine imports, so it is testable in Node.
  */
 
-/** Chat tabs over the world log, and the channel a line typed on each goes to. */
+/** Chat tabs over the world log: what the log shows. The chat bar's pill picks where a line goes. */
 export const ChatTabs = Object.freeze(['all', 'party', 'guild', 'whisper']);
-export const TabChannels = Object.freeze({ all: 'zone', party: 'party', guild: 'guild', whisper: 'whisper' });
 /** Chat lines kept per session. */
 export const ChatKeep = 80;
 /** How long an invitation stays on screen (the server's 60 s party/guild window; trades last 30 s). */
@@ -27,7 +27,9 @@ export class SocialState {
         /** `{ channel, text }`, newest last */
         this.lines = [];
         this.tab = 'all';
-        /** The hero who whispered last: the whisper tab answers them. */
+        /** The chat bar's channel (zone, world, trade, party, guild, gm or whisper). */
+        this.channel = 'zone';
+        /** Who a whisper goes to: the hero who whispered last, or the last /w target. */
         this.whisperTo = null;
         /** What this side is putting into the open trade: `{ items: { name: count }, gold }`. */
         this.offer = { items: {}, gold: 0 };
@@ -49,18 +51,19 @@ export class SocialState {
     }
 
     /**
-     * What typing `text` on the current tab sends: `/commands` as typed, the whisper tab as
-     * `/w <last whisperer> text`, others as plain text on the tab's channel.
+     * What submitting `typed` in the chat bar does (see `ParseChatInput`); the pill follows
+     * channel switches and whisper targets. Returns `{ send?, error? }`.
      */
-    Outgoing(text) {
-        const clean = String(text ?? '').trim();
-        if (!clean) return null;
-        if (clean.startsWith('/')) return { text: clean };
-        if (this.tab === 'whisper') {
-            if (!this.whisperTo) return { error: 'Nobody to answer yet · use /w <name> <message>.' };
-            return { text: `/w "${this.whisperTo}" ${clean}` };
-        }
-        return { text: clean, channel: TabChannels[this.tab] ?? 'zone' };
+    Submit(typed, role = 'player') {
+        const result = ParseChatInput(typed, { channel: this.channel, whisperTo: this.whisperTo }, role);
+        if (result.channel) this.channel = result.channel;
+        if (result.whisperTo) this.whisperTo = result.whisperTo;
+        return result;
+    }
+
+    /** Steps the chat bar's channel (Tab in the bar, or a tap on the pill). */
+    CycleChannel(step = 1, role = 'player') {
+        this.channel = CycleChannel(this.channel, step, role);
     }
 
     CycleTab(step = 1) {

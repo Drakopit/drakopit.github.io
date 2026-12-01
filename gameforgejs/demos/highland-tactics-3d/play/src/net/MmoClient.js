@@ -10,6 +10,11 @@ export { MmoError };
 
 export const NetworkModes = Object.freeze(['offline', 'lan', 'online']);
 export const ProtocolVersion = 1;
+/** WebSocket close code a server uses for a kick (signed in elsewhere, staff): never reconnect after it. */
+export const KickedCode = 4001;
+/** Waits between reconnect attempts (ms); the last repeats until `ReconnectBudgetMs` has passed. */
+export const ReconnectDelays = Object.freeze([500, 1000, 2000, 4000, 8000]);
+export const ReconnectBudgetMs = 60_000;
 
 /** The `network` section of config/game.config.json, with defaults for anything missing. */
 export function NetworkConfig(config) {
@@ -63,12 +68,14 @@ export class MmoClient {
         this.nextId = 1;
         this.pending = new Map();
         this.listeners = new Map();
+        this.closing = false;
     }
 
-    /** Opens the socket and resolves once the server says hello. */
+    /** Opens the socket (again, after a drop: listeners stay) and resolves once the server says hello. */
     Connect() {
         if (this.status === 'open') return Promise.resolve(this);
         this.status = 'connecting';
+        this.closing = false;
         return new Promise((resolve, reject) => {
             let settled = false;
             const fail = message => {
@@ -102,9 +109,9 @@ export class MmoClient {
                 this.Receive(message);
             };
             this.socket.onerror = () => fail(`Cannot reach ${this.url}.`);
-            this.socket.onclose = () => {
+            this.socket.onclose = event => {
                 if (!settled) { fail(`Cannot reach ${this.url}.`); return; }
-                this.Closed('The connection to the server closed.');
+                this.Closed('The connection to the server closed.', event?.code);
             };
         });
     }
@@ -147,7 +154,11 @@ export class MmoClient {
         for (const listener of [...(this.listeners.get(type) ?? [])]) listener(message);
     }
 
-    Closed(reason) {
+    /**
+     * The socket is gone. `final` when nobody should reconnect: the player signed out (`Close`)
+     * or the server kicked them (`KickedCode`); a dropped network or a restarting server is not.
+     */
+    Closed(reason, code = null) {
         if (this.status === 'closed') return;
         this.status = 'closed';
         for (const request of this.pending.values()) {
@@ -155,10 +166,11 @@ export class MmoClient {
             request.reject(new MmoError(reason));
         }
         this.pending.clear();
-        this.Emit('close', { reason });
+        this.Emit('close', { reason, code, final: this.closing || code === KickedCode });
     }
 
     Close() {
+        this.closing = true;
         try { this.socket?.close(); } catch { /* already closed */ }
         this.Closed('Signed out.');
     }
@@ -170,14 +182,72 @@ export class MmoClient {
  */
 let current = null;
 
+/** The signed-in session, also while it reconnects (its requests fail until it is back). */
 export function ActiveSession() {
-    return current?.client.status === 'open' ? current : null;
+    return current && (current.client.status === 'open' || current.reconnecting) ? current : null;
 }
 
-export function StartSession({ client, account, token, mode }) {
-    current = { client, account, token, mode };
-    client.On('close', () => { if (current?.client === client) current = null; });
+/**
+ * Starts the session. A connection that drops (not a sign-out, not a kick) reconnects by itself:
+ * the client opens again after 0.5, 1, 2, 4 and then every 8 s for up to a minute, and sends
+ * `resume` with the session token; the server kept the hero (and any battle) for that long.
+ * The client emits `reconnecting` ({attempt, delay}) before each try, `resumed` (the server's
+ * reply) when it is back and `lost` ({reason}) when it gives up.
+ */
+export function StartSession({ client, account, token, mode, reconnect = {} }) {
+    current = { client, account, token, mode, reconnecting: null };
+    const session = current;
+    client.On('close', message => {
+        if (current !== session) return;
+        if (message.final || !session.token) {
+            current = null;
+            if (!message.final) client.Emit('lost', { reason: message.reason });
+            return;
+        }
+        Reconnect(session, message.reason, reconnect);
+    });
     return current;
+}
+
+const Sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function Reconnect(session, reason, { delays = ReconnectDelays, budgetMs = ReconnectBudgetMs, sleep = Sleep, now = () => Date.now() } = {}) {
+    if (session.reconnecting) return;
+    const started = now();
+    const client = session.client;
+    session.reconnecting = { attempt: 0, started };
+    for (let attempt = 1; current === session; attempt++) {
+        const delay = delays[Math.min(attempt - 1, delays.length - 1)];
+        if (now() + delay - started > budgetMs) break;
+        session.reconnecting.attempt = attempt;
+        client.Emit('reconnecting', { attempt, delay, reason });
+        await sleep(delay);
+        if (current !== session) return;
+        try {
+            await client.Connect();
+            const reply = await client.Request('resume', { token: session.token });
+            if (current !== session) return;
+            session.account = reply.account ?? session.account;
+            session.token = reply.token ?? session.token;
+            session.reconnecting = null;
+            client.Emit('resumed', reply);
+            return;
+        }
+        catch (error) {
+            // The server answered but refused the token (expired, signed out elsewhere): stop here.
+            if (client.status === 'open') {
+                current = null;
+                session.reconnecting = null;
+                client.Emit('lost', { reason: error.message });
+                client.Close();
+                return;
+            }
+        }
+    }
+    if (current !== session) return;
+    session.reconnecting = null;
+    current = null;
+    client.Emit('lost', { reason });
 }
 
 export function EndSession() {

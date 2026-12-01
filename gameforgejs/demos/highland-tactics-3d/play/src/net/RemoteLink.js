@@ -88,7 +88,7 @@ export class RemoteLink {
         this.snapshotAge = 0;
         this.settled = null;
         this.queue = Promise.resolve();
-        this.status = 'online';
+        this.status = session.reconnecting ? 'reconnecting' : 'online';
         /** Party, guild, trade, vault, invitations and chat tabs (the online panels read it). */
         this.social = session.social ??= new SocialState();
     }
@@ -117,16 +117,46 @@ export class RemoteLink {
             if (message.text) this.Log(message.text);
             if (message.save) this.level.ApplyServerSave?.(message.save);
         });
-        on('kicked', message => this.Lost(message.reason ?? 'Signed in from another window.'));
-        on('close', message => this.Lost(message.reason));
+        for (const type of ['spawn.add', 'spawn.move', 'spawn.gone']) on(type, message => this.level.ApplyServerSpawns?.([message]));
+        // A kick (signed in elsewhere, staff) closes with KickedCode and ends the session; a restarting
+        // server also says why first, then the session reconnects to the next one.
+        on('kicked', message => { this.kickReason = message.reason ?? 'Signed in from another window.'; });
+        on('close', message => { if (message.final) this.Lost(this.kickReason ?? message.reason); });
+        on('reconnecting', message => {
+            this.status = 'reconnecting';
+            this.Message(`Connection lost · Reconnecting… (${message.attempt})`);
+            if (message.attempt === 1) this.Log('Connection lost · reconnecting.');
+        });
+        on('resumed', () => {
+            this.status = 'online';
+            this.kickReason = null;
+            this.Log('Reconnected.');
+            this.Message('Reconnected.');
+            for (const id of [...this.ghosts.keys()]) this.RemoveGhost(id);
+            this.Announce();
+        });
+        on('lost', message => this.Lost(this.kickReason ?? message.reason ?? 'The connection to the server closed.'));
+        return this.Announce();
+    }
+
+    /** Tells the server where the hero is: `enter` in a zone, `battle.start` (which also resumes) on the battlefield. */
+    Announce() {
         if (this.level.exploring === 'battle')
-            return this.Send('battle.start', { encounter: this.level.encounterId }).then(reply => this.Hold(reply)).catch(error => this.Fail(error));
+            return this.Send('battle.start', this.BattleStart()).then(reply => this.Hold(reply)).catch(error => this.Fail(error));
         if (this.level.exploring === 'explore')
             return this.Send('enter').then(reply => {
                 for (const player of reply.players ?? []) this.Presence(player);
+                // A server that runs the zone's packs lists them; an older one does not, and the packs stay local.
+                if (Array.isArray(reply.spawns)) this.level.UseServerSpawns?.(reply.spawns);
                 return this.Refresh();
             }).catch(error => this.Fail(error));
         return Promise.resolve();
+    }
+
+    /** `battle.start`: the encounter, and the pack when the server runs the packs. */
+    BattleStart() {
+        const pack = this.level.pack;
+        return pack?.authoritative ? { encounter: this.level.encounterId, pack: pack.id } : { encounter: this.level.encounterId };
     }
 
     Detach() {
@@ -152,6 +182,8 @@ export class RemoteLink {
     }
 
     Fail(error) {
+        // While reconnecting every request fails; the status line already says so.
+        if (this.status === 'reconnecting') return;
         this.Message(`Server: ${error.message}`);
     }
 

@@ -65,6 +65,7 @@ export class TacticalControls {
                 ['EQUIPMENT', 'gear'],
                 ['CHARACTER', 'hero'],
                 ['PARTY', 'party'],
+                ['SOCIAL', 'social'],
                 ['SETTINGS', 'settings'],
             ];
             for (const [action, panel] of panelActions) {

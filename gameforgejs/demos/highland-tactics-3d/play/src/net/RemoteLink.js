@@ -14,6 +14,12 @@ const SnapshotSkip = new Set(['owner', 'definition', 'enabled', 'flash', 'action
 /** How long a held battle snapshot waits for the local animation before it is applied anyway. */
 export const SnapshotPatience = 45;
 
+/** One log line for a vault: its gold and how many slots are in use. */
+export function BankSummary(bank) {
+    const used = bank?.slots?.length ?? 0, total = (bank?.tabs ?? 0) * (bank?.slotsPerTab ?? 0);
+    return `Vault: ${bank?.gold ?? 0} gold · ${used}/${total} slots in use.`;
+}
+
 /** The pawn definition for another player seen in the zone. */
 export function GhostDefinition(player) {
     const archetype = Archetypes[player.archetype] ? player.archetype : 'vanguard';
@@ -216,6 +222,16 @@ export class RemoteLink {
             if (reply?.t === 'notice') this.Log(NoticeLine(reply));
             return true;
         }).catch(error => { this.Fail(error); return false; });
+    }
+
+    /** Opens the hero's vault at the Banker: keeps the server's view (`level.bank`) and logs a summary. */
+    OpenBank() {
+        if (this.status !== 'online') return Promise.resolve(null);
+        return this.Send('bank.open').then(reply => {
+            this.level.bank = reply.bank;
+            this.Log(BankSummary(reply.bank));
+            return reply.bank;
+        }).catch(error => { this.Fail(error); return null; });
     }
 
     // ---------- battles ----------

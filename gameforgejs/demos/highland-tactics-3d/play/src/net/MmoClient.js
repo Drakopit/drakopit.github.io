@@ -1,5 +1,5 @@
 /**
- * Client side of the Highland MMO protocol (see GameForgeJS.OnlineServer/mmo). JSON text frames
+ * Client side of the Highland MMO protocol (see Drakopit/Highland.Server). JSON text frames
  * over one WebSocket: requests carry an `id` that the server copies into `re`; anything without
  * `re` is a push (presence, chat, kicked). No engine imports, so it is testable in Node.
  */

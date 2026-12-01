@@ -20,6 +20,7 @@ import { HighlandActions } from '../data/HighlandActions.js';
 import { ActiveSession, EndSession, MmoClient, NormalizeServerUrl, StartSession } from '../net/MmoClient.js';
 import { CampaignFromServer, RemoteLink } from '../net/RemoteLink.js';
 import { RemoteActions } from '../net/RemoteActions.js';
+import { HeroNameProblem } from '../net/AccountRules.js';
 
 const NetworkStorageKey = 'highland-network-v1';
 
@@ -227,9 +228,16 @@ export class HighlandLevel extends Level3D {
     async CreateRemoteCharacter(archetype, name) {
         const session = ActiveSession();
         if (!session || this.networkBusy) return false;
+        // Online heroes are named by their player: no default name, no placeholder text.
+        const problem = HeroNameProblem(name);
+        if (problem) {
+            this.turn.message = problem;
+            this.sound?.Play?.('warning');
+            return false;
+        }
         this.networkBusy = true;
         try {
-            const reply = await session.client.Request('character.create', { archetype, name: String(name ?? '').trim().slice(0, 20) || 'Highland Recruit' });
+            const reply = await session.client.Request('character.create', { archetype, name: String(name).trim() });
             this.EnterServerZone(reply.save);
             return true;
         }

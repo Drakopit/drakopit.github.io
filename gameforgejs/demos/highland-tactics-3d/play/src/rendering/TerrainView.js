@@ -217,18 +217,26 @@ export class TerrainView extends GameObject {
      * @param {Object[]} [pawns] Units that can be clicked (alive, visible).
      */
     PickAt(point, camera, screen, pawns = []) {
+        return this.PickAll(point, camera, screen, pawns)[0] ?? null;
+    }
+
+    /**
+     * Everything a screen point's camera ray passes through, nearest first: units in `pawns` and
+     * tile columns, each as `{ tile, pawn, distance }` (`pawn` is null for a bare tile).
+     */
+    PickAll(point, camera, screen, pawns = []) {
         const ray = camera.ScreenRay?.(point.x, point.y, screen.Width, screen.Height);
         if (!ray) {
             const tile = this.PickTop(point, camera, screen);
             const pawn = tile ? pawns.find(unit => unit.stats.col === tile.col && unit.stats.row === tile.row) ?? null : null;
-            return tile ? { tile, pawn, distance: 0 } : null;
+            return tile ? [{ tile, pawn, distance: 0 }] : [];
         }
-        let best = null;
+        const hits = [];
         const half = MapScale.tile / 2;
         for (const { tile } of this.tiles) {
             const top = this.World(tile);
             const distance = RayBox(ray, { x: top.x - half, y: ColumnFloor, z: top.z - half }, { x: top.x + half, y: top.y, z: top.z + half });
-            if (distance !== null && (!best || distance < best.distance)) best = { tile, pawn: null, distance };
+            if (distance !== null) hits.push({ tile, pawn: null, distance });
         }
         for (const pawn of pawns) {
             const tile = this.grid.Get(pawn.stats.col, pawn.stats.row);
@@ -236,9 +244,34 @@ export class TerrainView extends GameObject {
             const foot = this.World(tile), { half: r, height } = UnitHitBox;
             const distance = RayBox(ray, { x: foot.x - r, y: foot.y, z: foot.z - r }, { x: foot.x + r, y: foot.y + height, z: foot.z + r });
             // Ties go to the unit: standing on its tile, it is in front of that tile's top.
-            if (distance !== null && (!best || distance <= best.distance + 1e-6)) best = { tile, pawn, distance };
+            if (distance !== null) hits.push({ tile, pawn, distance: distance - 1e-6 });
         }
-        return best;
+        return hits.sort((a, b) => a.distance - b.distance);
+    }
+
+    /**
+     * The pick a click means in the current mode: the nearest hit along the ray that `accept`
+     * takes (so a unit standing in front of a reachable tile does not hide it), else the
+     * accepted tile whose top centre is within `radius` screen pixels (a near miss on a small
+     * tile still lands), else the plain nearest hit. `accept` gets `{ tile, pawn }`, where
+     * `pawn` is the unit standing on that tile when there is one.
+     */
+    PickFor(point, camera, screen, pawns, accept, radius = 0) {
+        const on = tile => pawns.find(unit => unit.stats.col === tile.col && unit.stats.row === tile.row) ?? null;
+        const hits = this.PickAll(point, camera, screen, pawns).map(hit => ({ ...hit, pawn: hit.pawn ?? on(hit.tile) }));
+        const direct = hits.find(hit => accept(hit));
+        if (direct || radius <= 0) return direct ?? hits[0] ?? null;
+        let best = null;
+        for (const { tile } of this.tiles) {
+            const candidate = { tile, pawn: on(tile), distance: Infinity };
+            if (!accept(candidate)) continue;
+            const world = this.World(tile);
+            const centre = camera.Project(new Vector3D(world.x, world.y, world.z), screen.Width, screen.Height);
+            if (centre.visible === false) continue;
+            const gap = Math.hypot(centre.x - point.x, centre.y - point.y);
+            if (gap <= radius && (!best || gap < best.gap)) best = { ...candidate, gap };
+        }
+        return best ?? hits[0] ?? null;
     }
 
     /** Top-face pick by projected corners (for cameras without `ScreenRay`). */

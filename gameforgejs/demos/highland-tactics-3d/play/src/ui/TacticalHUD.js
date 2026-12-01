@@ -13,6 +13,7 @@ import { BagColumns, BagSorts, InventoryLayout, InventoryPanel } from './Invento
 import { EquipmentLayout, EquipmentPanel } from './EquipmentPanel.js';
 import { CompareStats, ItemValue } from './ItemCard.js';
 import { DrawItemIcon } from './ItemIcons.js';
+import { ChatLine } from '../net/ChatLine.js';
 import { NativeKeyboard, NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
 
 export { DockLayout, InventoryLayout, EquipmentLayout, NetworkFormLayout };
@@ -152,7 +153,7 @@ export class TacticalHUD {
         this.frame = new RecordingFrame(level.ui.Draw);
         this.help = new InputHelpPanel(new Draw(this.screen), {
             title: 'Highland Tactics / Controls',
-            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens zone chat · Enter sends · Esc cancels.', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
+            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens chat · Enter sends · Esc cancels. Start a line with / for commands: /w name, /world, /trade, /help.', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
         });
         this.panel = null;
         this.selectedArchetype = 'vanguard';
@@ -332,8 +333,9 @@ export class TacticalHUD {
     }
 
     /**
-     * Zone chat while signed in: "/" starts typing (with no panel open), Enter sends, Escape
-     * cancels. Other players' lines arrive through `RecordChat`.
+     * Chat while signed in: "/" starts typing (with no panel open), Enter sends, Escape cancels.
+     * Plain text goes to the zone; a line that starts with "/" is a server command (/w name,
+     * /world, /trade, /help...). Other players' lines arrive through `RecordChat`.
      */
     HandleChatInput(event) {
         const l = this.level;
@@ -365,9 +367,9 @@ export class TacticalHUD {
         return true;
     }
 
-    /** A chat line from the zone, shown in the world log. */
-    RecordChat(from, text) {
-        this.RecordLog(`${from}: ${text}`);
+    /** A chat line from the server (any channel), shown in the world log. */
+    RecordChat(from, text, message = {}) {
+        this.RecordLog(ChatLine({ ...message, from, text }));
     }
 
     CycleBagSort(step = 1) {
@@ -568,7 +570,13 @@ export class TacticalHUD {
     }
 
     Update(dt) {
-        this.RecordLog(this.level.turn?.message);
+        // The turn line joins the log when it changes (and is not already on screen), so chat and
+        // notices that arrive after it stay in view.
+        const message = this.level.turn?.message;
+        if (message !== this.lastTurnMessage) {
+            this.lastTurnMessage = message;
+            if (!this.log?.slice(-LogLines).includes(message)) this.RecordLog(message);
+        }
         this.inventory?.Update(dt);
         this.equipmentPanel?.Update(dt);
         if (this.level.exploring === 'creation' && (this.nameField?.Click?.() | this.network?.Click()))

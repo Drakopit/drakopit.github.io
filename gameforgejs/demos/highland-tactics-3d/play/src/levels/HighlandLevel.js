@@ -339,7 +339,7 @@ export class HighlandLevel extends Level3D {
             attack: 0,
             defense: 0,
             model: vendor.model,
-            color: { weapon: '#b95b45', armor: '#718a9f', consumable: '#6aa46f', rest: '#9a72aa' }[vendor.specialty],
+            color: { weapon: '#b95b45', armor: '#718a9f', consumable: '#6aa46f', rest: '#9a72aa', bank: '#c9a640' }[vendor.specialty],
             visualStyle: vendor.specialty,
         }));
     }
@@ -465,6 +465,7 @@ export class HighlandLevel extends Level3D {
             return false;
         }
         this.activeVendor = vendor;
+        if (vendor.stats.specialty === 'bank') return this.VisitBanker(vendor);
         this.hud.shopTab = 'buy';
         this.hud.shopPage = 0;
         this.hud.shopSelection = 0;
@@ -473,6 +474,19 @@ export class HighlandLevel extends Level3D {
         this.hud.panel = this.hud.panel === 'shop' ? null : 'shop';
         this.turn.message = this.hud.panel ? `${vendor.stats.name}: ${vendor.stats.greeting}` : 'You leave the vendor.';
         this.sound.Play('select');
+        return true;
+    }
+
+    /**
+     * The Banker keeps a vault on the server for each online hero: talking to them opens it and
+     * logs what it holds. Offline heroes have no vault.
+     */
+    VisitBanker(vendor) {
+        this.hud.panel = null;
+        this.turn.message = `${vendor.stats.name}: ${vendor.stats.greeting}`;
+        this.sound.Play('select');
+        if (this.remote) this.remote.OpenBank();
+        else this.hud.RecordLog?.(`${vendor.stats.name}: Vaults are kept for heroes in the online world.`);
         return true;
     }
 

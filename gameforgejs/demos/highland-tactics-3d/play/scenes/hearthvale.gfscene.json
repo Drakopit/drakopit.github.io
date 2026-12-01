@@ -34006,6 +34006,45 @@
       }
     },
     {
+      "id": "vendor_sign_bank",
+      "name": "Bank sign",
+      "type": "MeshInstance3D",
+      "layer": "vendors",
+      "transform": {
+        "position": [
+          0,
+          1.93,
+          -8.72
+        ],
+        "scale": [
+          0.5,
+          0.27,
+          0.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "unlit",
+          "color": "#e5c76b"
+        },
+        "Data": {
+          "vendor": {
+            "id": "banker",
+            "name": "Orrin the Banker",
+            "greeting": "Coin and keepsakes, locked tight. What shall I hold for you?",
+            "col": 15,
+            "row": 4,
+            "specialty": "bank",
+            "model": "hero-ranger"
+          }
+        }
+      }
+    },
+    {
       "id": "portal_hearthvale",
       "name": "MISTFELL PASS",
       "type": "MeshInstance3D",

@@ -1,4 +1,5 @@
 import { AbilityBlocked, BattleRules } from './BattleRules.js';
+import { StarBonus } from './Spawner.js';
 import { ActiveSkills, SkillBar } from './ClassSkills.js';
 import { EquipmentStats, ItemInfo, SlotAccepts, SlotFor } from './HighlandCampaign.js';
 
@@ -171,26 +172,29 @@ export class HighlandActions {
         const firstClear = !campaign.clearedZones.has(encounterId);
         campaign.clearedZones.add(encounterId);
         campaign.hero.hp = Math.max(1, campaign.hero.hp);
-        const { experience, gold } = EncounterReward(encounter?.level);
+        // A pack that roamed a while (stars) pays more, and from three stars drops its loot twice.
+        const stars = this.state.pack?.stars ?? 0;
+        const { experience, gold } = EncounterReward(encounter?.level, stars);
         campaign.gold += gold;
         const levels = campaign.AwardExperience(experience);
         if (companion) {
             campaign.AwardCompanionExperience(experience);
             campaign.companion.hp = Math.max(1, campaign.companion.hp);
         }
-        const items = campaign.AddLoot([...(encounter?.loot ?? []), ...(firstClear ? encounter?.firstClear ?? [] : [])]);
-        this.state.lootResult = { experience, gold, levels, items };
+        const items = campaign.AddLoot([...(encounter?.loot ?? []), ...(stars >= 3 ? encounter?.loot ?? [] : []), ...(firstClear ? encounter?.firstClear ?? [] : [])]);
+        this.state.lootResult = { experience, gold, levels, items, stars };
         return this.state.lootResult;
     }
 }
 
 /**
  * A victory's experience and gold, scaled by the patrol's level: 20 XP and 10 gold per level
- * (a level 3 patrol gives 60 XP and 30 gold, the level 10 warlord 200 and 100).
+ * (a level 3 patrol gives 60 XP and 30 gold, the level 10 warlord 200 and 100), and by the
+ * pack's stars (+20% each, see StarBonus).
  */
-export function EncounterReward(level = 1) {
-    const scale = Math.max(1, Math.floor(level || 1));
-    return { experience: 20 * scale, gold: 10 * scale };
+export function EncounterReward(level = 1, stars = 0) {
+    const scale = Math.max(1, Math.floor(level || 1)), bonus = StarBonus(stars);
+    return { experience: Math.round(20 * scale * bonus), gold: Math.round(10 * scale * bonus) };
 }
 
 export function FaceNearestEnemy(turn) {

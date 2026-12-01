@@ -14,6 +14,8 @@ import { EquipmentLayout, EquipmentPanel } from './EquipmentPanel.js';
 import { CompareStats, ItemValue } from './ItemCard.js';
 import { DrawItemIcon } from './ItemIcons.js';
 import { ChatLine } from '../net/ChatLine.js';
+import { ChannelColors, ChannelLabel } from '../net/ChatInput.js';
+import { StarBonus } from '../data/Spawner.js';
 import { NativeKeyboard, NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
 import { BankPanel, ChatTabsBar, DrawPartyFrame, InvitePrompt, SocialPanel, TradePanel } from './SocialPanels.js';
 
@@ -154,7 +156,7 @@ export class TacticalHUD {
         this.frame = new RecordingFrame(level.ui.Draw);
         this.help = new InputHelpPanel(new Draw(this.screen), {
             title: 'Highland Tactics / Controls',
-            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens chat · Tab switches ALL/PARTY/GUILD/WHISPER · Enter sends · Esc cancels. /w name, /world, /trade, /invite, /gcreate, /help.', 'G social: party, guild and nearby heroes (invite, trade).', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
+            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN chat: Enter (or tap the bar) types · Enter sends · Esc closes · Tab or the pill picks Zone/World/Trade/Party/Guild. /w name, /world, /trade, /p, /g, /s, /invite, /help.', 'G social: party, guild and nearby heroes (invite, trade).', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
         });
         this.panel = null;
         this.selectedArchetype = 'vanguard';
@@ -162,7 +164,6 @@ export class TacticalHUD {
         this.selectedBagIndex = 0;
         this.bagSort = 'Newest';
         this.search = { text: '', active: false, released: false };
-        this.chat = { text: '', active: false, released: false };
         this.inventorySlots = [];
         this.slotRects = [];
         this.shopTab = 'buy';
@@ -275,6 +276,17 @@ export class TacticalHUD {
         this.bankPanel = new BankPanel(this);
         this.invitePrompt = new InvitePrompt(this);
         this.chatTabs = new ChatTabsBar(this);
+        // The chat bar (online, exploring): Enter or "/" focuses it, Enter sends, Esc closes it and
+        // hands the keys back to the game; a tap focuses it and opens a phone's keyboard.
+        this.chatBox = new TextBox(this.screen, { nativeInput: NativeKeyboard({ autocapitalize: 'sentences', spellcheck: true, enterKeyHint: 'send' }) });
+        this.chatBox.SetMaxLength(ChatLimit);
+        this.chatBox.onSubmit = () => this.SubmitChat();
+        this.chatBox.onTab = step => this.CycleChatChannel(step);
+        const chatBox = this.chatBox;
+        /** `active` while the bar has the keyboard; `released` once after it lets go (that key stays out of the game). */
+        this.chat = { released: false, get active() { return chatBox.isActive; } };
+        this.chatPill = this.Button('ZONE', () => this.CycleChatChannel(1));
+        this.chatVisible = false;
         this.nameFieldInput = event => this.network.HandleInput(event) || this.HandleNameInput(event)
             || this.HandleChatInput(event) || this.HandleSearchInput(event);
         if (typeof window !== 'undefined') window.addEventListener('keydown', this.nameFieldInput);
@@ -343,41 +355,93 @@ export class TacticalHUD {
         return released;
     }
 
+    /** Whether the chat bar is on screen: signed in and walking a zone. */
+    ChatAvailable() {
+        return Boolean(this.level.remote) && this.level.exploring === 'explore';
+    }
+
     /**
-     * Chat while signed in: "/" starts typing (with no panel open), Enter sends, Escape cancels.
-     * Plain text goes to the zone; a line that starts with "/" is a server command (/w name,
-     * /world, /trade, /help...). Other players' lines arrive through `RecordChat`.
+     * Keys for the chat bar. Closed: Enter (or "/", which starts a command) opens it while no panel
+     * is open. Open with the platform keyboard (browsers): the hidden input takes the keys, so
+     * Enter sends (`onSubmit`), Tab steps the channel (`onTab`) and Escape closes it. Open
+     * without one (tests, Node): the same keys. Escape, like a tap elsewhere, keeps the draft.
      */
     HandleChatInput(event) {
-        const l = this.level;
-        if (!l.remote || l.exploring !== 'explore') {
-            this.chat.active = false;
+        const box = this.chatBox;
+        if (!this.ChatAvailable()) {
+            if (box.isActive) box.SetActive(false);
             return false;
         }
-        if (!this.chat.active) {
-            if (this.panel || event.key !== '/') return false;
-            this.chat.active = true;
-            this.chat.text = '';
+        if (!box.isActive) {
+            if (this.panel || (event.key !== 'Enter' && event.key !== '/')) return false;
+            this.OpenChat(event.key === '/' ? '/' : null);
         }
-        else if (event.key === 'Enter') {
-            const outgoing = l.remote.social.Outgoing(this.chat.text);
-            this.chat.active = false;
-            this.chat.released = true;
-            this.chat.text = '';
-            if (outgoing?.error) this.RecordLog(outgoing.error);
-            else if (outgoing) l.remote.Chat(outgoing.text, outgoing.channel);
-        }
-        else if (event.key === 'Tab') l.remote.social.CycleTab(event.shiftKey ? -1 : 1);
-        else if (event.key === 'Escape') {
-            this.chat.active = false;
-            this.chat.released = true;
-            this.chat.text = '';
-        }
-        else if (event.key === 'Backspace') this.chat.text = this.chat.text.slice(0, -1);
-        else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) this.chat.text = (this.chat.text + event.key).slice(0, ChatLimit);
+        else if (event.key === 'Enter') this.SubmitChat();
+        else if (event.key === 'Tab') this.CycleChatChannel(event.shiftKey ? -1 : 1);
+        else if (event.key === 'Escape') this.CloseChat();
+        else if (event.key === 'Backspace' || (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey)) box.HandleInput(event);
         else return false;
         event.preventDefault?.();
         return true;
+    }
+
+    /** Focuses the chat bar: with `text` typed (e.g. "/"), or with the unsent draft (null). */
+    OpenChat(text = null) {
+        if (!this.ChatAvailable()) return;
+        if (text !== null) this.chatBox.SetText(text);
+        this.chatBox.SetActive(true);
+    }
+
+    /** Lets go of the keyboard; the next game key is not the one that closed the bar. */
+    CloseChat(clear = false) {
+        if (clear) this.chatBox.SetText('');
+        this.chatBox.SetActive(false);
+        this.chat.released = true;
+    }
+
+    /**
+     * Sends the bar's line: plain text to the pill's channel, a channel command switches the pill
+     * (and sends what follows it), any other /command goes to the server as typed.
+     */
+    SubmitChat() {
+        const remote = this.level.remote, text = this.chatBox.GetText();
+        this.CloseChat(true);
+        if (!remote?.social) return;
+        const result = remote.social.Submit(text, remote.session?.account?.role);
+        if (result.error) this.RecordLog(result.error);
+        if (result.send) remote.Chat(result.send.text, result.send.channel);
+    }
+
+    CycleChatChannel(step = 1) {
+        const remote = this.level.remote;
+        remote?.social?.CycleChannel(step, remote.session?.account?.role);
+    }
+
+    /** The channel pill and the text field, one row at (x, y). */
+    DrawChatBar(x, y, width) {
+        const { level: l, frame: f, screen: s } = this, social = l.remote.social;
+        const pillWidth = 70, height = 22, color = ChannelColors[social.channel] ?? f.theme.text;
+        this.chatPill.label = ChannelLabel(social).toUpperCase();
+        this.chatPill.button.enabled = true;
+        this.chatPill.button.SetButton(new Rectangle(x, y, pillWidth, height));
+        const context = s.Context;
+        context.save();
+        context.fillStyle = 'rgba(7,14,21,.92)';
+        context.strokeStyle = color;
+        context.lineWidth = 1.5;
+        context.beginPath();
+        if (context.roundRect) context.roundRect(x + 0.5, y + 0.5, pillWidth - 1, height - 1, height / 2);
+        else context.rect(x + 0.5, y + 0.5, pillWidth - 1, height - 1);
+        context.fill();
+        context.stroke();
+        context.restore();
+        f.Text(this.chatPill.label, x + pillWidth / 2, y + 15, { size: 9, weight: 700, align: 'center', color, maxWidth: pillWidth - 10 });
+        const others = l.remote.Ghosts().length;
+        this.chatBox.SetPlaceholder(`${l.remote.session.account?.username ?? ''} · ${others} other${others === 1 ? '' : 's'} here · Enter to chat`);
+        this.chatBox.activeBorderColor = color;
+        this.chatBox.SetBox(new Rectangle(x + pillWidth + 6, y, width - pillWidth - 6, height));
+        this.chatBox.DrawCursor();
+        this.chatVisible = true;
     }
 
     /** Opens a panel the server asked for (the trade window, the vault). */
@@ -833,22 +897,18 @@ export class TacticalHUD {
         const social = l.remote?.social, tab = social?.tab ?? 'all';
         // ALL is the world log (chat, notices, game messages); the other tabs show their channel only.
         const lines = tab === 'all' ? (this.log?.length ? this.log : [l.turn.message]).slice(-LogLines) : social.Lines(tab, LogLines).map(line => line.text);
-        const online = l.remote ? 1 : 0;
-        const width = Math.min(430, s.Width - 20), height = 14 + (Math.max(lines.length, online ? 1 : 0) + online) * 14, y = layout[0].y - 3 - height;
+        const online = l.remote ? 1 : 0, bar = online ? 28 : 0;
+        // A phone keyboard covers the bottom of the screen: the log and its bar move up above it.
+        const inset = this.chatBox.isActive ? TextBox.KeyboardInset?.(s) ?? 0 : 0;
+        const width = Math.min(430, s.Width - 20), height = 14 + Math.max(lines.length, online ? 1 : 0) * 14 + bar;
+        const y = Math.min(layout[0].y - 3, s.Height - inset - 8) - height;
         if (online) this.chatTabs.Draw(10, y - 23);
         f.Panel({ x: 10, y, width, height });
-        if (online && !lines.length) f.Text(`No ${tab} messages yet.`, 22, y + 31, { size: 10, color: f.theme.muted, maxWidth: width - 24 });
-        if (online) {
-            const others = l.remote.Ghosts().length;
-            const target = tab === 'all' ? 'SAY' : tab === 'whisper' ? `TO ${social.whisperTo ?? '?'}` : tab.toUpperCase();
-            const status = this.chat.active
-                ? `${target} › ${this.chat.text}${Math.floor(performance.now() / 500) % 2 ? '_' : ' '}`
-                : `ONLINE · ${l.remote.session.account?.username ?? ''} · ${others} other${others === 1 ? '' : 's'} here · / chat · Tab channel`;
-            f.Text(status, 22, y + 17, { size: 10, weight: 700, color: this.chat.active ? f.theme.text : '#7cddc5', maxWidth: width - 24 });
-        }
+        if (online) this.DrawChatBar(16, y + 5, width - 12);
+        if (online && !lines.length) f.Text(`No ${tab} messages yet.`, 22, y + bar + 17, { size: 10, color: f.theme.muted, maxWidth: width - 24 });
         lines.forEach((line, index) => {
             const newest = index === lines.length - 1;
-            f.Text(line, 22, y + 17 + (index + online) * 14, { size: 10, color: newest ? f.theme.gold : f.theme.muted, weight: newest ? 700 : 400, maxWidth: width - 24 });
+            f.Text(line, 22, y + bar + 17 + index * 14, { size: 10, color: newest ? f.theme.gold : f.theme.muted, weight: newest ? 700 : 400, maxWidth: width - 24 });
         });
         this.DrawExplorationBar(layout);
     }
@@ -1612,18 +1672,22 @@ export class TacticalHUD {
         const { level: l, screen: s, frame: f } = this;
         const encounter = l.zone.encounters.find(entry => entry.id === l.hoveredEncounter.stats.encounterId);
         if (!encounter) return;
+        // A server that does not run packs fights the encounter as authored, so that is what to show.
+        const pack = l.hoveredEncounter.pack, varied = pack && (pack.authoritative || !l.remote);
+        const composition = varied ? pack.composition : encounter.composition, stars = pack?.stars ?? 0;
         const width = Math.min(290, s.Width - 24);
         const x = (s.Width - width) / 2, y = this.headerHeight + 8;
         const difference = encounter.level - l.campaign.hero.level;
         const difficulty = difference >= 2 ? 'DANGEROUS' : difference <= -2 ? 'FAVORABLE' : 'EVEN';
         f.Panel({ x, y, width, height: 82 });
-        f.Text(`Lv ${encounter.level} PATROL · ${encounter.name}`, x + 12, y + 22, {
+        f.Text(`Lv ${encounter.level} PATROL${stars ? ` ${'★'.repeat(stars)}` : ''} · ${encounter.name}`, x + 12, y + 22, {
             size: 11, weight: 700, color: f.theme.gold, maxWidth: width - 24,
         });
-        f.Text(encounter.composition.map(group => `${group.count}× ${group.name}`).join(' · '), x + 12, y + 43, {
+        f.Text(composition.map(group => `${group.count}× ${group.name}`).join(' · '), x + 12, y + 43, {
             size: 9, maxWidth: width - 24,
         });
-        f.Text(`DIFFICULTY: ${difficulty} · Approach to engage`, x + 12, y + 65, {
+        const bonus = stars && !l.remote ? ` · +${Math.round((StarBonus(stars) - 1) * 100)}% rewards` : '';
+        f.Text(`DIFFICULTY: ${difficulty}${bonus} · Approach to engage`, x + 12, y + 65, {
             size: 9, weight: 700, color: difficulty === 'DANGEROUS' ? '#e38a78' : '#8ed0b0',
             maxWidth: width - 24,
         });
@@ -1705,6 +1769,8 @@ export class TacticalHUD {
         this.frame.Begin?.();
         for (const item of this.buttons) item.button.enabled = false;
         this.nameField.SetBox(new Rectangle(-1000, -1000, 0, 0));
+        this.chatBox.SetBox(new Rectangle(-1000, -1000, 0, 0));
+        this.chatVisible = false;
         this.network.Hide();
         const l = this.level, s = this.screen;
         this.DrawStatus();
@@ -1746,6 +1812,8 @@ export class TacticalHUD {
         }
         this.DrawRingMenu();
         this.help.OnDrawn();
+        // A panel opened or the battle started: the bar is gone, so it lets go of the keyboard.
+        if (!this.chatVisible && this.chatBox.isActive) this.CloseChat();
     }
 
     /**
@@ -1783,6 +1851,7 @@ export class TacticalHUD {
         this.network?.Dispose();
         for (const item of this.buttons) item.button.Dispose();
         this.nameField.Dispose();
+        this.chatBox.Dispose();
         this.help.Dispose();
     }
 }

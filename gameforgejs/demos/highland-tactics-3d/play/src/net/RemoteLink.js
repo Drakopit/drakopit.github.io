@@ -1,5 +1,6 @@
 import { Archetypes, HighlandCampaign } from '../data/HighlandCampaign.js';
 import { NoticeLine } from './ChatLine.js';
+import { SocialState } from './SocialState.js';
 
 /**
  * Online/LAN play for one level. The browser keeps running the same rules it runs offline, so
@@ -18,6 +19,13 @@ export const SnapshotPatience = 45;
 export function BankSummary(bank) {
     const used = bank?.slots?.length ?? 0, total = (bank?.tabs ?? 0) * (bank?.slotsPerTab ?? 0);
     return `Vault: ${bank?.gold ?? 0} gold · ${used}/${total} slots in use.`;
+}
+
+/** One log line for what a finished trade brought in. */
+export function TradeSummary(received) {
+    const parts = (received?.items ?? []).map(([item, count]) => `${count}× ${item}`);
+    if (received?.gold) parts.push(`${received.gold} gold`);
+    return parts.length ? `Trade complete · you received ${parts.join(', ')}.` : 'Trade complete.';
 }
 
 /** The pawn definition for another player seen in the zone. */
@@ -81,6 +89,8 @@ export class RemoteLink {
         this.settled = null;
         this.queue = Promise.resolve();
         this.status = 'online';
+        /** Party, guild, trade, vault, invitations and chat tabs (the online panels read it). */
+        this.social = session.social ??= new SocialState();
     }
 
     /** Subscribes to pushes and announces the hero: `enter` in a zone, `battle.start` on the battlefield. */
@@ -88,8 +98,16 @@ export class RemoteLink {
         const on = (type, listener) => this.unsubscribe.push(this.client.On(type, listener));
         on('presence', message => this.Presence(message.player));
         on('presence.leave', message => this.RemoveGhost(message.id));
-        on('chat', message => this.level.hud?.RecordChat?.(message.from, message.text, message));
+        on('chat', message => {
+            this.social.Chat(message);
+            this.level.hud?.RecordChat?.(message.from, message.text, message);
+        });
         on('notice', message => this.Log(NoticeLine(message)));
+        // Parties, guilds and trades (see SocialState).
+        for (const type of ['party', 'guild', 'trade', 'trade.done', 'trade.cancelled']) on(type, message => this.Apply(message));
+        on('party.invite', message => this.Log(`${this.social.Invite('party', message).from} invites you to their party.`));
+        on('guild.invite', message => this.Log(`${this.social.Invite('guild', message).from} invites you to ${message.guild}.`));
+        on('trade.invite', message => this.Log(`${this.social.Invite('trade', message).from} wants to trade.`));
         // Staff commands: a game master moved the hero (maybe to another zone) or gave them something.
         on('teleported', message => {
             if (message.by) this.Log(`${message.by} moved you.`);
@@ -106,6 +124,7 @@ export class RemoteLink {
         if (this.level.exploring === 'explore')
             return this.Send('enter').then(reply => {
                 for (const player of reply.players ?? []) this.Presence(player);
+                return this.Refresh();
             }).catch(error => this.Fail(error));
         return Promise.resolve();
     }
@@ -214,24 +233,100 @@ export class RemoteLink {
             .then(reply => reply.save);
     }
 
-    Chat(text) {
+    Chat(text, channel = null) {
         const clean = String(text ?? '').trim();
         if (!clean || this.status !== 'online') return Promise.resolve(false);
-        // A `/command` answers with a notice (help, "Muted X", ...); refusals show like any other.
-        return this.Send('chat', { text: clean }).then(reply => {
-            if (reply?.t === 'notice') this.Log(NoticeLine(reply));
+        // A `/command` answers with a notice (help, "Muted X", ...) or a party/guild view; refusals show like any other.
+        return this.Send('chat', channel && channel !== 'zone' ? { text: clean, channel } : { text: clean }).then(reply => {
+            this.Apply(reply);
             return true;
         }).catch(error => { this.Fail(error); return false; });
     }
 
-    /** Opens the hero's vault at the Banker: keeps the server's view (`level.bank`) and logs a summary. */
+    /** Opens the hero's vault at the Banker: keeps the server's view (`level.bank`), logs a summary and shows the vault. */
     OpenBank() {
         if (this.status !== 'online') return Promise.resolve(null);
         return this.Send('bank.open').then(reply => {
-            this.level.bank = reply.bank;
+            this.Apply(reply);
             this.Log(BankSummary(reply.bank));
+            this.level.hud?.ShowPanel?.('bank');
             return reply.bank;
         }).catch(error => { this.Fail(error); return null; });
+    }
+
+    // ---------- parties, guilds, trades and the vault ----------
+
+    /** Asks for the party and guild after entering a zone (panels start from the server's view). */
+    Refresh() {
+        return Promise.all(['party.info', 'guild.info'].map(type => this.Send(type).then(reply => this.Apply(reply)).catch(() => null)));
+    }
+
+    /**
+     * Sends a party, guild, trade or bank request and applies its reply; refusals show as the
+     * server's message. Resolves with the reply, or null when refused or offline.
+     */
+    Social(type, payload = {}) {
+        if (this.status !== 'online') return Promise.resolve(null);
+        return this.Send(type, payload).then(reply => {
+            this.Apply(reply);
+            return reply;
+        }).catch(error => { this.Fail(error); return null; });
+    }
+
+    /** Applies a reply or push to the panels' state (and the campaign, when it carries a save). */
+    Apply(message) {
+        const social = this.social;
+        switch (message?.t) {
+            case 'notice': this.Log(NoticeLine(message)); break;
+            case 'party':
+                social.SetParty(message.party);
+                if (message.reason) this.Log(message.reason);
+                break;
+            case 'guild':
+                social.SetGuild(message.guild);
+                if (message.reason) this.Log(message.reason);
+                break;
+            case 'party.invited': this.Log(`You invited ${message.to} to your party.`); break;
+            case 'guild.invited': this.Log(`You invited ${message.to} to ${message.guild}.`); break;
+            case 'trade.requested': this.Log(`You asked ${message.to?.name ?? 'them'} to trade.`); break;
+            case 'trade':
+                social.SetTrade(message.trade);
+                this.level.hud?.ShowPanel?.('trade');
+                break;
+            case 'trade.done':
+                social.SetTrade(null);
+                if (message.save) this.level.ApplyServerSave?.(message.save);
+                this.Log(TradeSummary(message.received));
+                this.level.hud?.HidePanel?.('trade');
+                break;
+            case 'trade.cancelled': case 'trade.declined':
+                social.SetTrade(null);
+                if (message.reason) this.Log(message.reason);
+                this.level.hud?.HidePanel?.('trade');
+                break;
+            case 'bank':
+                social.SetBank(message.bank);
+                this.level.bank = message.bank;
+                if (message.save) this.level.ApplyServerSave?.(message.save);
+                break;
+        }
+    }
+
+    /** Accepts or declines an invitation from `social.invites`. */
+    Answer(invite, accept) {
+        this.social.Dismiss(invite);
+        if (invite.kind === 'guild') return this.Social(accept ? 'guild.accept' : 'guild.decline', { guild: invite.guild });
+        return this.Social(`${invite.kind}.${accept ? 'accept' : 'decline'}`, { player: invite.player });
+    }
+
+    /** Asks the player behind a ghost pawn to trade (trades name players by account id). */
+    RequestTrade(ghost) {
+        return this.Social('trade.request', { player: ghost.stats.playerId });
+    }
+
+    /** Replaces this side's trade offer: `{ items: { name: count }, gold }`. */
+    Offer(offer) {
+        return this.Social('trade.offer', offer);
     }
 
     // ---------- battles ----------

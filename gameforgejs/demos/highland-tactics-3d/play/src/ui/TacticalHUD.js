@@ -15,6 +15,7 @@ import { CompareStats, ItemValue } from './ItemCard.js';
 import { DrawItemIcon } from './ItemIcons.js';
 import { ChatLine } from '../net/ChatLine.js';
 import { NativeKeyboard, NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
+import { BankPanel, ChatTabsBar, DrawPartyFrame, InvitePrompt, SocialPanel, TradePanel } from './SocialPanels.js';
 
 export { DockLayout, InventoryLayout, EquipmentLayout, NetworkFormLayout };
 
@@ -153,7 +154,7 @@ export class TacticalHUD {
         this.frame = new RecordingFrame(level.ui.Draw);
         this.help = new InputHelpPanel(new Draw(this.screen), {
             title: 'Highland Tactics / Controls',
-            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens chat · Enter sends · Esc cancels. Start a line with / for commands: /w name, /world, /trade, /help.', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
+            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens chat · Tab switches ALL/PARTY/GUILD/WHISPER · Enter sends · Esc cancels. /w name, /world, /trade, /invite, /gcreate, /help.', 'G social: party, guild and nearby heroes (invite, trade).', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
         });
         this.panel = null;
         this.selectedArchetype = 'vanguard';
@@ -194,6 +195,7 @@ export class TacticalHUD {
             { label: 'Map', shortcut: 'M', panel: 'map', icon: 'map' },
             { label: 'Shop', shortcut: 'F', icon: 'shop' },
             ...(level.partyControlEnabled ? [{ label: 'Party', shortcut: 'P', panel: 'party', icon: 'party' }] : []),
+            { label: 'Social', shortcut: 'G', panel: 'social', icon: 'party' },
             { label: 'Settings', shortcut: 'B', panel: 'settings', icon: 'help' },
         ].map(item => ({ ...item, button: this.Button('', () => this.ActivateBar(item)).button }));
         this.bagCategories = Object.keys(BagFilters).map(category => ({
@@ -238,7 +240,11 @@ export class TacticalHUD {
             companion: this.Button('TOGGLE ORIN', () => level.ToggleCompanion()),
             return: this.Button('RETURN TO EXPLORATION', () => level.ReturnToExplore()),
             startBattle: this.Button('START BATTLE ⏎', () => level.actions.StartBattle()),
-            close: this.Button('×', () => { this.panel = null; }),
+            // Closing the trade window cancels the trade (both sides see why).
+            close: this.Button('×', () => {
+                if (this.panel === 'trade' && this.level.remote?.social.trade) this.level.remote.Social('trade.cancel');
+                this.panel = null;
+            }),
         };
         this.attributeSelection = 0;
         this.attributeButtons = Object.keys(Attributes).map((id, index) => this.Button('+', () => {
@@ -264,6 +270,11 @@ export class TacticalHUD {
         this.nameField.SetMaxLength(20);
         this.nameField.onSubmit = () => this.nameField.SetActive(false);
         this.network = new NetworkPanel(this);
+        this.socialPanel = new SocialPanel(this);
+        this.tradePanel = new TradePanel(this);
+        this.bankPanel = new BankPanel(this);
+        this.invitePrompt = new InvitePrompt(this);
+        this.chatTabs = new ChatTabsBar(this);
         this.nameFieldInput = event => this.network.HandleInput(event) || this.HandleNameInput(event)
             || this.HandleChatInput(event) || this.HandleSearchInput(event);
         if (typeof window !== 'undefined') window.addEventListener('keydown', this.nameFieldInput);
@@ -349,12 +360,14 @@ export class TacticalHUD {
             this.chat.text = '';
         }
         else if (event.key === 'Enter') {
-            const text = this.chat.text.trim();
+            const outgoing = l.remote.social.Outgoing(this.chat.text);
             this.chat.active = false;
             this.chat.released = true;
             this.chat.text = '';
-            if (text) l.remote.Chat(text);
+            if (outgoing?.error) this.RecordLog(outgoing.error);
+            else if (outgoing) l.remote.Chat(outgoing.text, outgoing.channel);
         }
+        else if (event.key === 'Tab') l.remote.social.CycleTab(event.shiftKey ? -1 : 1);
         else if (event.key === 'Escape') {
             this.chat.active = false;
             this.chat.released = true;
@@ -365,6 +378,18 @@ export class TacticalHUD {
         else return false;
         event.preventDefault?.();
         return true;
+    }
+
+    /** Opens a panel the server asked for (the trade window, the vault). */
+    ShowPanel(panel) {
+        if (this.level.exploring !== 'explore' || this.panel === panel) return;
+        this.panel = panel;
+        if (this.search) this.search.active = false;
+    }
+
+    /** Closes `panel` if it is the one open. */
+    HidePanel(panel) {
+        if (this.panel === panel) this.panel = null;
     }
 
     /** A chat line from the server (any channel), shown in the world log. */
@@ -579,6 +604,7 @@ export class TacticalHUD {
         }
         this.inventory?.Update(dt);
         this.equipmentPanel?.Update(dt);
+        this.level.remote?.social?.Update(dt);
         if (this.level.exploring === 'creation' && (this.nameField?.Click?.() | this.network?.Click()))
             this.level.controls?.SuppressNextWorldClick();
         const command = this.level.exploring === 'battle' && this.level.turn.phase === 'command';
@@ -804,15 +830,20 @@ export class TacticalHUD {
         this.DrawExploreRoute();
         if (this.panel) return;
         const layout = ExplorationBarLayout(s.Width, s.Height, this.barItems.length);
-        const lines = (this.log?.length ? this.log : [l.turn.message]).slice(-LogLines);
+        const social = l.remote?.social, tab = social?.tab ?? 'all';
+        // ALL is the world log (chat, notices, game messages); the other tabs show their channel only.
+        const lines = tab === 'all' ? (this.log?.length ? this.log : [l.turn.message]).slice(-LogLines) : social.Lines(tab, LogLines).map(line => line.text);
         const online = l.remote ? 1 : 0;
-        const width = Math.min(430, s.Width - 20), height = 14 + (lines.length + online) * 14, y = layout[0].y - 3 - height;
+        const width = Math.min(430, s.Width - 20), height = 14 + (Math.max(lines.length, online ? 1 : 0) + online) * 14, y = layout[0].y - 3 - height;
+        if (online) this.chatTabs.Draw(10, y - 23);
         f.Panel({ x: 10, y, width, height });
+        if (online && !lines.length) f.Text(`No ${tab} messages yet.`, 22, y + 31, { size: 10, color: f.theme.muted, maxWidth: width - 24 });
         if (online) {
             const others = l.remote.Ghosts().length;
+            const target = tab === 'all' ? 'SAY' : tab === 'whisper' ? `TO ${social.whisperTo ?? '?'}` : tab.toUpperCase();
             const status = this.chat.active
-                ? `SAY › ${this.chat.text}${Math.floor(performance.now() / 500) % 2 ? '_' : ' '}`
-                : `ONLINE · ${l.remote.session.account?.username ?? ''} · ${others} other${others === 1 ? '' : 's'} here · / chat`;
+                ? `${target} › ${this.chat.text}${Math.floor(performance.now() / 500) % 2 ? '_' : ' '}`
+                : `ONLINE · ${l.remote.session.account?.username ?? ''} · ${others} other${others === 1 ? '' : 's'} here · / chat · Tab channel`;
             f.Text(status, 22, y + 17, { size: 10, weight: 700, color: this.chat.active ? f.theme.text : '#7cddc5', maxWidth: width - 24 });
         }
         lines.forEach((line, index) => {
@@ -827,7 +858,7 @@ export class TacticalHUD {
         const position = vendor.travel.position;
         const point = l.camera.Project(new Vector3D(position.x, position.y + 1.5, position.z), s.Width, s.Height);
         const width = 72, height = 28, x = point.x - width / 2, y = point.y - height;
-        const bottom = ExplorationBarLayout(s.Width, s.Height)[0].y - 3 - (14 + (LogLines + (l.remote ? 1 : 0)) * 14);
+        const bottom = ExplorationBarLayout(s.Width, s.Height)[0].y - 3 - (14 + (LogLines + (l.remote ? 1 : 0)) * 14) - (l.remote ? 24 : 0);
         if (!point.visible || !Number.isFinite(x) || !Number.isFinite(y)
             || x < 0 || x + width > s.Width || y < this.headerHeight || y + height > bottom) return;
         this.Place(this.talk, x, y, width, height);
@@ -1602,13 +1633,14 @@ export class TacticalHUD {
         if (!this.panel || this.level.exploring === 'creation') return;
         const { level: l, screen: s, frame: f } = this;
         const hero = l.campaign.hero, panel = this.panel;
-        const sheet = panel === 'bag' || panel === 'gear' || panel === 'skills' || panel === 'shop';
-        const width = Math.min(panel === 'map' ? 680 : panel === 'shop' ? 540 : sheet ? 720 : panel === 'settings' ? 380 : 300, s.Width - 20);
+        const online = { social: this.socialPanel, trade: this.tradePanel, bank: this.bankPanel }[panel];
+        const sheet = panel === 'bag' || panel === 'gear' || panel === 'skills' || panel === 'shop' || Boolean(online);
+        const width = Math.min(panel === 'map' ? 680 : panel === 'shop' ? 540 : panel === 'social' ? 460 : panel === 'trade' || panel === 'bank' ? 600 : sheet ? 720 : panel === 'settings' ? 380 : 300, s.Width - 20);
         const x = panel === 'map' || sheet || panel === 'settings' ? (s.Width - width) / 2 : 10;
         const sheetHeight = panel === 'bag' ? InventoryLayout(0, 0, width).height + 8 : panel === 'gear' ? EquipmentLayout(0, 0, width).height + 8
-            : panel === 'skills' ? this.grimoire.Height(width) : panel === 'shop' ? this.merchant.Height(width) : 0;
+            : panel === 'skills' ? this.grimoire.Height(width) : panel === 'shop' ? this.merchant.Height(width) : online ? online.Height(width) : 0;
         const y = sheet ? Math.max(10, Math.min(this.headerHeight + 16, s.Height - sheetHeight - 10)) : this.headerHeight + 16;
-        const heading = { hero: 'CHARACTER · ATTRIBUTES', bag: 'INVENTORY', gear: 'EQUIPMENT', skills: 'GRIMOIRE', map: 'WORLD MAP', party: 'PARTY ROSTER', shop: 'MERCHANT', settings: 'CONTROL & HUD MODE' }[panel];
+        const heading = { hero: 'CHARACTER · ATTRIBUTES', bag: 'INVENTORY', gear: 'EQUIPMENT', skills: 'GRIMOIRE', map: 'WORLD MAP', party: 'PARTY ROSTER', shop: 'MERCHANT', settings: 'CONTROL & HUD MODE', social: 'SOCIAL', trade: 'TRADE', bank: 'VAULT · ORRIN THE BANKER' }[panel];
         const height = panel === 'settings' ? (l.controlSettings.mode === 'Personalizado' ? 372 : 244)
             : panel === 'hero' ? 366
                 : sheet ? sheetHeight
@@ -1665,6 +1697,8 @@ export class TacticalHUD {
             this.grimoire.Draw(x, y, width);
         else if (panel === 'shop')
             this.merchant.Draw(x, y, width);
+        else if (online)
+            online.Draw(x, y, width);
     }
 
     Draw() {
@@ -1695,7 +1729,9 @@ export class TacticalHUD {
                 this.DrawPlayerLabels();
                 this.DrawPortalLabel();
                 if (nearest?.distance <= 1) this.DrawVendorPrompt(nearest.vendor);
+                DrawPartyFrame(this, 10, this.headerHeight + 16);
             }
+            this.invitePrompt.Draw(this.headerHeight + 16);
             if (l.hoveredEncounter)
                 this.frame.Passive(() => this.DrawEncounterTooltip());
         }

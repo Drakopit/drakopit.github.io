@@ -21293,32 +21293,20 @@
       "name": "WHISPERING WOODS",
       "type": "MeshInstance3D",
       "layer": "portals",
+      "prefab": "highland_portal",
       "transform": {
         "position": [
-          -13.8,
-          1.48,
+          -13.799999999999999,
+          1.55,
           0
         ],
-        "scale": [
-          0.16,
-          0.88,
-          0.16
+        "rotation": [
+          0,
+          1.5707963267948966,
+          0
         ]
       },
       "components": {
-        "Mesh": {
-          "type": "cube",
-          "size": 1
-        },
-        "Material": {
-          "type": "unlit",
-          "color": [
-            0.42,
-            0.82,
-            1,
-            1
-          ]
-        },
         "Data": {
           "portal": {
             "col": 0,

@@ -96,7 +96,9 @@ export class UnitVisual extends Component {
         this.character.SetScale(UnitModelScale);
         // KayKit characters face +Z; a unit facing NORTH looks down -Z.
         this.character.SetRotation(0, Math.PI, 0);
-        this.animator = new SkeletalAnimator(this.character);
+        // Skinned on the GPU: only the joint palette is computed per frame and every unit of a
+        // model shares one set of vertex buffers.
+        this.animator = new SkeletalAnimator(this.character, { skinning: 'gpu' });
         for (const [name, { library, clip }] of Object.entries(UnitAnimations))
             this.animator.AddClip(name, AssetManager.instance.GetModel(library), clip);
         this.animator.Play('idle');

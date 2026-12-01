@@ -83,6 +83,10 @@ export class TacticalControls {
             if (ActionManager.IsActionDown('PANEL_PREV')) { l.hud.CycleBagCategory(-1); return; }
             if (ActionManager.IsActionDown('PANEL_NEXT')) { l.hud.CycleBagCategory(1); return; }
         }
+        if (l.exploring === 'explore' && l.hud.panel === 'shop') {
+            if (ActionManager.IsActionDown('PANEL_PREV')) { l.hud.CycleMerchantTab(-1); return; }
+            if (ActionManager.IsActionDown('PANEL_NEXT')) { l.hud.CycleMerchantTab(1); return; }
+        }
         if (l.exploring === 'battle' && t.phase === 'command' && l.hud.ringOpen) {
             for (let index = 0; index < l.hud.ringItems.length; index++) {
                 if (ActionManager.IsActionDown(`RADIAL_${index + 1}`)) {
@@ -212,6 +216,11 @@ export class TacticalControls {
             this.PickExploreTile();
             return;
         }
+        if (t.phase === 'placement') {
+            this.PickPlacementTile();
+            if (ActionManager.IsActionDown('CONFIRM')) l.actions.StartBattle();
+            return;
+        }
         if (ActionManager.IsActionDown('CANCEL') || (this.DockTurn() && Input.instance.mouse.buttonsDown[2])) {
             t.Cancel();
             return;
@@ -244,6 +253,18 @@ export class TacticalControls {
             this.Confirm();
     }
 
+    /** Placement phase: a click or tap on a blue tile deploys the hero there. */
+    PickPlacementTile() {
+        const l = this.level;
+        for (const raw of this.Points()) {
+            const point = Touch.ToScreen(raw, l.ui.Screen);
+            if (!this.InWorld(point)) continue;
+            const tile = this.PickBattle(point);
+            if (tile && l.actions.Place(tile)) return true;
+        }
+        return false;
+    }
+
     Points() {
         const points = Input.instance.touch.GetStartedTouches().map(contact => contact.startPosition);
         if (Input.instance.mouse.buttonsDown[0])
@@ -257,17 +278,29 @@ export class TacticalControls {
         if (l.exploring !== 'explore' || !l.GroupLeaders().length || l.hud.panel) return;
         const point = Touch.ToScreen(Input.instance.mouse.position, l.ui.Screen);
         if (point.y < l.hud.headerHeight || point.y > l.ui.Screen.Height - 116) return;
-        const tile = l.terrain.Pick(point, l.camera, l.ui.Screen);
+        const tile = this.PickWorld(point);
         l.hoveredEncounter = l.GroupAt(tile);
     }
 
     UpdateBattleHover() {
         const l = this.level;
         const point = Touch.ToScreen(Input.instance.mouse.position, l.ui.Screen);
-        const tile = this.InWorld(point) ? l.terrain.Pick(point, l.camera, l.ui.Screen) : null;
-        l.hoveredTile = tile;
-        l.hoveredPawn = tile ? l.turn.Alive().find(pawn =>
-            pawn.stats.col === tile.col && pawn.stats.row === tile.row) ?? null : null;
+        const hit = this.InWorld(point) ? l.terrain.PickAt(point, l.camera, l.ui.Screen, l.turn.Alive()) : null;
+        l.hoveredTile = hit?.tile ?? null;
+        l.hoveredPawn = hit?.tile ? hit.pawn ?? l.turn.Alive().find(pawn =>
+            pawn.stats.col === hit.tile.col && pawn.stats.row === hit.tile.row) ?? null : null;
+    }
+
+    /** The battle tile under a screen point: a clicked unit gives its own tile. */
+    PickBattle(point) {
+        const l = this.level;
+        return l.terrain.PickAt(point, l.camera, l.ui.Screen, l.turn.Alive?.() ?? [])?.tile ?? null;
+    }
+
+    /** The exploration tile under a screen point: clicking an NPC or a patrol leader gives its tile. */
+    PickWorld(point) {
+        const l = this.level;
+        return l.terrain.PickAt(point, l.camera, l.ui.Screen, [...(l.vendors ?? []), ...l.GroupLeaders()])?.tile ?? null;
     }
 
     PickTile() {
@@ -276,7 +309,7 @@ export class TacticalControls {
             const point = Touch.ToScreen(raw, l.ui.Screen);
             if (!this.InWorld(point))
                 continue;
-            const tile = l.terrain.Pick(point, l.camera, l.ui.Screen);
+            const tile = this.PickBattle(point);
             if (tile) {
                 t.cursor = { col: tile.col, row: tile.row };
                 this.Confirm();
@@ -305,7 +338,7 @@ export class TacticalControls {
         for (const raw of this.Points()) {
             const point = Touch.ToScreen(raw, l.ui.Screen);
             if (!this.InWorld(point)) continue;
-            const tile = l.terrain.Pick(point, l.camera, l.ui.Screen);
+            const tile = this.PickBattle(point);
             if (!tile) continue;
             t.cursor = { col: tile.col, row: tile.row };
             const occupant = t.Alive().find(pawn => pawn.stats.col === tile.col && pawn.stats.row === tile.row);
@@ -358,7 +391,7 @@ export class TacticalControls {
             const bottomInset = l.ui.Screen.Width < 640 ? 132 : 90;
             if (point.y < headerHeight || point.y > l.ui.Screen.Height - bottomInset)
                 continue;
-            const tile = l.terrain.Pick(point, l.camera, l.ui.Screen);
+            const tile = this.PickWorld(point);
             if (tile) {
                 l.turn.cursor = { col: tile.col, row: tile.row };
                 if (l.IsShopkeeperTile(tile))

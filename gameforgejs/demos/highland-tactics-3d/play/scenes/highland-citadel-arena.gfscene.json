@@ -1,0 +1,4208 @@
+{
+  "format": "gameforgejs.scene",
+  "version": 1,
+  "dimension": "3d",
+  "id": "highland-citadel-arena",
+  "name": "Citadel courtyard",
+  "settings": {
+    "backgroundColor": [
+      0.3,
+      0.19,
+      0.18,
+      1
+    ],
+    "camera": {
+      "fov": 40,
+      "near": 0.1,
+      "far": 100,
+      "position": [
+        16,
+        14,
+        16
+      ],
+      "target": [
+        0,
+        0.7,
+        0
+      ]
+    },
+    "grid": {
+      "cols": 9,
+      "rows": 9,
+      "tile": 1.15,
+      "base": 0.45,
+      "elevation": 0.55
+    },
+    "arena": {
+      "zone": "highland-citadel"
+    },
+    "note": "Highland Citadel battle arena. Tiles: column/row come from the X/Z position, height h from scale Y = base + h × elevation. Units: tile from position, facing from rotation Y (−facing × 90°), colour from Material. The game reads the camera position/target and creates its lights from this scene. Props and the ground slab are decoration outside the tiles layer.",
+    "fog": {
+      "color": [
+        0.45,
+        0.3,
+        0.25
+      ],
+      "near": 24,
+      "far": 64
+    }
+  },
+  "layers": [
+    {
+      "id": "lights",
+      "name": "Lights",
+      "type": "Light3D"
+    },
+    {
+      "id": "environment",
+      "name": "Ground",
+      "type": "MeshInstance3D"
+    },
+    {
+      "id": "tiles",
+      "name": "Tiles",
+      "type": "MeshInstance3D"
+    },
+    {
+      "id": "structures",
+      "name": "Props",
+      "type": "MeshInstance3D"
+    },
+    {
+      "id": "units",
+      "name": "Units",
+      "type": "MeshInstance3D"
+    }
+  ],
+  "prefabs": {
+    "pawn": {
+      "type": "MeshInstance3D",
+      "note": "Cloth parts have no material, so they use the unit's own Material (its team colour).",
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Data": {
+          "castShadow": true,
+          "parts": [
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0,
+                  0.37,
+                  0
+                ],
+                "scale": [
+                  0.35,
+                  0.44,
+                  0.27
+                ]
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0,
+                  0.74,
+                  0
+                ],
+                "scale": [
+                  0.3,
+                  0.3,
+                  0.3
+                ]
+              },
+              "material": {
+                "type": "toon",
+                "albedoColor": "#f4d7aa"
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0,
+                  0.91,
+                  0.02
+                ],
+                "scale": [
+                  0.4,
+                  0.12,
+                  0.34
+                ]
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  -0.12,
+                  0.08,
+                  0
+                ],
+                "scale": [
+                  0.12,
+                  0.18,
+                  0.17
+                ]
+              },
+              "material": {
+                "type": "toon",
+                "albedoColor": "#c1d4d7"
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0.12,
+                  0.08,
+                  0
+                ],
+                "scale": [
+                  0.12,
+                  0.18,
+                  0.17
+                ]
+              },
+              "material": {
+                "type": "toon",
+                "albedoColor": "#c1d4d7"
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0,
+                  0.38,
+                  0.17
+                ],
+                "scale": [
+                  0.43,
+                  0.5,
+                  0.06
+                ]
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  -0.26,
+                  0.4,
+                  -0.06
+                ],
+                "scale": [
+                  0.08,
+                  0.3,
+                  0.27
+                ]
+              },
+              "material": {
+                "type": "toon",
+                "albedoColor": "#c1d4d7"
+              }
+            },
+            {
+              "primitive": {
+                "type": "cube",
+                "size": 1
+              },
+              "transform": {
+                "position": [
+                  0.25,
+                  0.4,
+                  -0.27
+                ],
+                "scale": [
+                  0.055,
+                  0.055,
+                  0.55
+                ]
+              },
+              "material": {
+                "type": "toon",
+                "albedoColor": "#c1d4d7"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "light_ambient",
+      "name": "Ambient Light",
+      "type": "Light3D",
+      "layer": "lights",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "components": {
+        "Light": {
+          "type": "ambient",
+          "intensity": 0.18
+        }
+      }
+    },
+    {
+      "id": "light_hemisphere",
+      "name": "Hemisphere Light",
+      "type": "Light3D",
+      "layer": "lights",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "components": {
+        "Light": {
+          "type": "hemisphere",
+          "skyColor": [
+            1,
+            0.78,
+            0.62
+          ],
+          "groundColor": [
+            0.32,
+            0.2,
+            0.15
+          ],
+          "intensity": 0.3
+        }
+      }
+    },
+    {
+      "id": "light_directional",
+      "name": "Sun",
+      "type": "Light3D",
+      "layer": "lights",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "components": {
+        "Light": {
+          "type": "directional",
+          "direction": [
+            -0.75,
+            -0.6,
+            -0.2
+          ],
+          "color": [
+            1,
+            0.68,
+            0.45
+          ],
+          "intensity": 0.7,
+          "castShadow": true,
+          "shadowMapSize": 1024,
+          "shadowDistance": 20
+        }
+      }
+    },
+    {
+      "id": "light_glow",
+      "name": "Arena braziers",
+      "type": "Light3D",
+      "layer": "lights",
+      "transform": {
+        "position": [
+          -5.75,
+          2.4,
+          -5.75
+        ]
+      },
+      "components": {
+        "Light": {
+          "type": "point",
+          "color": [
+            1,
+            0.55,
+            0.28
+          ],
+          "intensity": 1,
+          "range": 7
+        }
+      }
+    },
+    {
+      "id": "arena_ground",
+      "name": "Ground",
+      "type": "MeshInstance3D",
+      "layer": "environment",
+      "transform": {
+        "position": [
+          0,
+          0.05,
+          0
+        ],
+        "scale": [
+          17.25,
+          0.1,
+          17.25
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#5a4a3e",
+          "scale": 3
+        }
+      }
+    },
+    {
+      "id": "tile_0_0",
+      "name": "Tile 0,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_0",
+      "name": "Tile 1,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_0",
+      "name": "Tile 2,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_0",
+      "name": "Tile 3,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_0",
+      "name": "Tile 4,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_0",
+      "name": "Tile 5,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_0",
+      "name": "Tile 6,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_0",
+      "name": "Tile 7,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_0",
+      "name": "Tile 8,0",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.775,
+          -4.6
+        ],
+        "scale": [
+          1.104,
+          1.55,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 0,
+          "height": 2,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_1",
+      "name": "Tile 0,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_1",
+      "name": "Tile 1,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_1",
+      "name": "Tile 2,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_1",
+      "name": "Tile 3,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_1",
+      "name": "Tile 4,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_1",
+      "name": "Tile 5,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_1",
+      "name": "Tile 6,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_1",
+      "name": "Tile 7,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_1",
+      "name": "Tile 8,1",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.5,
+          -3.45
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 1,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_2",
+      "name": "Tile 0,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 2,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_2",
+      "name": "Tile 1,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 2,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_2",
+      "name": "Tile 2,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 2,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_2",
+      "name": "Tile 3,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 2,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_2",
+      "name": "Tile 4,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          2.1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 2,
+          "height": 3,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_2",
+      "name": "Tile 5,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 2,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_2",
+      "name": "Tile 6,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.5,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 2,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_2",
+      "name": "Tile 7,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.5,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 2,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_2",
+      "name": "Tile 8,2",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.5,
+          -2.3
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 2,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_3",
+      "name": "Tile 0,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_3",
+      "name": "Tile 1,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_3",
+      "name": "Tile 2,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_3",
+      "name": "Tile 3,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_3",
+      "name": "Tile 4,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          2.1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 3,
+          "height": 3,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_3",
+      "name": "Tile 5,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_3",
+      "name": "Tile 6,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.225,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 3,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_3",
+      "name": "Tile 7,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.5,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 3,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_3",
+      "name": "Tile 8,3",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.5,
+          -1.15
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 3,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_4",
+      "name": "Tile 0,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_4",
+      "name": "Tile 1,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_4",
+      "name": "Tile 2,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_4",
+      "name": "Tile 3,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_4",
+      "name": "Tile 4,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_4",
+      "name": "Tile 5,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_4",
+      "name": "Tile 6,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.225,
+          0
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 4,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_4",
+      "name": "Tile 7,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.5,
+          0
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 4,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_4",
+      "name": "Tile 8,4",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.5,
+          0
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 4,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_5",
+      "name": "Tile 0,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_5",
+      "name": "Tile 1,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_5",
+      "name": "Tile 2,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_5",
+      "name": "Tile 3,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_5",
+      "name": "Tile 4,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          2.1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 5,
+          "height": 3,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_5",
+      "name": "Tile 5,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_5",
+      "name": "Tile 6,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_5",
+      "name": "Tile 7,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_5",
+      "name": "Tile 8,5",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.225,
+          1.15
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 5,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_6",
+      "name": "Tile 0,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_6",
+      "name": "Tile 1,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_6",
+      "name": "Tile 2,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_6",
+      "name": "Tile 3,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_6",
+      "name": "Tile 4,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          2.1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 6,
+          "height": 3,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_6",
+      "name": "Tile 5,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_6",
+      "name": "Tile 6,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_6",
+      "name": "Tile 7,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_6",
+      "name": "Tile 8,6",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.225,
+          2.3
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 6,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_7",
+      "name": "Tile 0,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_7",
+      "name": "Tile 1,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_7",
+      "name": "Tile 2,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_7",
+      "name": "Tile 3,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_7",
+      "name": "Tile 4,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_7",
+      "name": "Tile 5,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_7",
+      "name": "Tile 6,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_7",
+      "name": "Tile 7,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_7",
+      "name": "Tile 8,7",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.225,
+          3.45
+        ],
+        "scale": [
+          1.104,
+          0.45,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 7,
+          "height": 0,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_0_8",
+      "name": "Tile 0,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -4.6,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 0,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_1_8",
+      "name": "Tile 1,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -3.45,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 1,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_2_8",
+      "name": "Tile 2,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -2.3,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 2,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_3_8",
+      "name": "Tile 3,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          -1.15,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 3,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_4_8",
+      "name": "Tile 4,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#9b8670",
+          "scale": 2
+        },
+        "Data": {
+          "col": 4,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_5_8",
+      "name": "Tile 5,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          1.15,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 5,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_6_8",
+      "name": "Tile 6,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          2.3,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 6,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_7_8",
+      "name": "Tile 7,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          3.45,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#93806a",
+          "scale": 2
+        },
+        "Data": {
+          "col": 7,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "tile_8_8",
+      "name": "Tile 8,8",
+      "type": "MeshInstance3D",
+      "layer": "tiles",
+      "transform": {
+        "position": [
+          4.6,
+          0.5,
+          4.6
+        ],
+        "scale": [
+          1.104,
+          1,
+          1.104
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "surface",
+          "preset": "stone",
+          "albedoColor": "#a28d76",
+          "scale": 2
+        },
+        "Data": {
+          "col": 8,
+          "row": 8,
+          "height": 1,
+          "walkable": true
+        }
+      }
+    },
+    {
+      "id": "prop_0",
+      "name": "dungeon torch",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -6.979,
+          0.1,
+          -6.935
+        ],
+        "rotation": [
+          0,
+          3.1009,
+          0
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "dungeon-torch",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_1",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -7.084,
+          0.1,
+          -4.511
+        ],
+        "rotation": [
+          0,
+          2.6134,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_2",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -6.874,
+          0.1,
+          -3.25
+        ],
+        "rotation": [
+          0,
+          2.9809,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_3",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -6.881,
+          0.1,
+          0.076
+        ],
+        "rotation": [
+          0,
+          3.7606,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_4",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -6.817,
+          0.1,
+          5.572
+        ],
+        "rotation": [
+          0,
+          1.7628,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_5",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -5.691,
+          0.1,
+          -5.619
+        ],
+        "rotation": [
+          0,
+          2.9538,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_6",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -5.93,
+          0.1,
+          4.406
+        ],
+        "rotation": [
+          0,
+          3.9011,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_7",
+      "name": "dungeon torch",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -4.773,
+          0.1,
+          5.557
+        ],
+        "rotation": [
+          0,
+          0.6375,
+          0
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "dungeon-torch",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_8",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -3.417,
+          0.1,
+          7.052
+        ],
+        "rotation": [
+          0,
+          1.8668,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_9",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          -1.169,
+          0.1,
+          6.709
+        ],
+        "rotation": [
+          0,
+          0.3855,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_10",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          0.181,
+          0.1,
+          -6.772
+        ],
+        "rotation": [
+          0,
+          4.7019,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_11",
+      "name": "dungeon banner red",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          0.137,
+          0.1,
+          -5.786
+        ],
+        "rotation": [
+          0,
+          4.2811,
+          0
+        ],
+        "scale": [
+          0.34,
+          0.34,
+          0.34
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "dungeon-banner-red",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_12",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          0.103,
+          0.1,
+          5.662
+        ],
+        "rotation": [
+          0,
+          3.6651,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_13",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          0.992,
+          0.1,
+          -6.804
+        ],
+        "rotation": [
+          0,
+          2.5825,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_14",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          1.143,
+          0.1,
+          -5.909
+        ],
+        "rotation": [
+          0,
+          2.9556,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_15",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          1.104,
+          0.1,
+          5.844
+        ],
+        "rotation": [
+          0,
+          1.9249,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_16",
+      "name": "dungeon banner red",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          2.148,
+          0.1,
+          6.891
+        ],
+        "rotation": [
+          0,
+          0.7356,
+          0
+        ],
+        "scale": [
+          0.34,
+          0.34,
+          0.34
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "dungeon-banner-red",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_17",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          3.538,
+          0.1,
+          -7.04
+        ],
+        "rotation": [
+          0,
+          0.0654,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_18",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          4.648,
+          0.1,
+          5.618
+        ],
+        "rotation": [
+          0,
+          5.2432,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_19",
+      "name": "forest rock b",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          5.923,
+          0.1,
+          -3.609
+        ],
+        "rotation": [
+          0,
+          4.0893,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "forest-rock-b",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_20",
+      "name": "dungeon torch",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          5.588,
+          0.1,
+          -2.435
+        ],
+        "rotation": [
+          0,
+          2.1002,
+          0
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "dungeon-torch",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_21",
+      "name": "fence stone",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          7.031,
+          0.1,
+          2.489
+        ],
+        "rotation": [
+          0,
+          0.9379,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "fence-stone",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_22",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          6.79,
+          0.1,
+          4.506
+        ],
+        "rotation": [
+          0,
+          4.6928,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "prop_23",
+      "name": "prop crate",
+      "type": "MeshInstance3D",
+      "layer": "structures",
+      "transform": {
+        "position": [
+          6.92,
+          0.1,
+          5.813
+        ],
+        "rotation": [
+          0,
+          1.3599,
+          0
+        ],
+        "scale": [
+          2.4,
+          2.4,
+          2.4
+        ]
+      },
+      "components": {
+        "Data": {
+          "model": "prop-crate",
+          "castShadow": true,
+          "decoration": true
+        }
+      }
+    },
+    {
+      "id": "lyra",
+      "name": "Lyra",
+      "type": "MeshInstance3D",
+      "layer": "units",
+      "prefab": "pawn",
+      "scripts": [
+        "src/entities/TacticalPawn.js",
+        "src/components/UnitVisual.js"
+      ],
+      "transform": {
+        "position": [
+          -3.45,
+          0.45,
+          1.15
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Material": {
+          "type": "toon",
+          "albedoColor": "#77c9cf"
+        },
+        "Unit": {
+          "team": "ally",
+          "hp": 40,
+          "speed": 24,
+          "attack": 13
+        },
+        "Data": {
+          "model": "hero-knight",
+          "weapon": "highland-sword"
+        }
+      }
+    },
+    {
+      "id": "orin",
+      "name": "Orin",
+      "type": "MeshInstance3D",
+      "layer": "units",
+      "prefab": "pawn",
+      "scripts": [
+        "src/entities/TacticalPawn.js",
+        "src/components/UnitVisual.js"
+      ],
+      "transform": {
+        "position": [
+          -2.3,
+          0.45,
+          -1.15
+        ],
+        "rotation": [
+          0,
+          -1.570796,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Material": {
+          "type": "toon",
+          "albedoColor": "#dfbc77"
+        },
+        "Unit": {
+          "team": "ally",
+          "hp": 44,
+          "speed": 20,
+          "attack": 14
+        },
+        "Data": {
+          "model": "hero-barbarian",
+          "weapon": "highland-sword-b"
+        }
+      }
+    },
+    {
+      "id": "guard",
+      "name": "Ash Guard",
+      "type": "MeshInstance3D",
+      "layer": "units",
+      "prefab": "pawn",
+      "scripts": [
+        "src/entities/TacticalPawn.js",
+        "src/components/UnitVisual.js"
+      ],
+      "transform": {
+        "position": [
+          2.3,
+          1,
+          -2.3
+        ],
+        "rotation": [
+          0,
+          -3.141593,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Material": {
+          "type": "toon",
+          "albedoColor": "#b66b72"
+        },
+        "Unit": {
+          "team": "enemy",
+          "hp": 32,
+          "speed": 18,
+          "attack": 10
+        },
+        "Data": {
+          "model": "skeleton-warrior",
+          "weapon": "highland-sword",
+          "offhand": "highland-shield"
+        }
+      }
+    },
+    {
+      "id": "scout",
+      "name": "Ash Scout",
+      "type": "MeshInstance3D",
+      "layer": "units",
+      "prefab": "pawn",
+      "scripts": [
+        "src/entities/TacticalPawn.js",
+        "src/components/UnitVisual.js"
+      ],
+      "transform": {
+        "position": [
+          3.45,
+          1,
+          0
+        ],
+        "rotation": [
+          0,
+          -4.712389,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Material": {
+          "type": "toon",
+          "albedoColor": "#c58a67"
+        },
+        "Unit": {
+          "team": "enemy",
+          "hp": 30,
+          "speed": 22,
+          "attack": 11
+        },
+        "Data": {
+          "model": "skeleton-rogue",
+          "weapon": "highland-bow"
+        }
+      }
+    }
+  ]
+}

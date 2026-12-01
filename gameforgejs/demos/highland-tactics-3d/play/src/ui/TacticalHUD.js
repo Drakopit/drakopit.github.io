@@ -1,9 +1,11 @@
 import { Input, Vector3D } from 'gameforgejs/core';
 import { Draw, HUDFrame, InputHelpPanel, Button, Rectangle, TextBox, Touch } from 'gameforgejs/2d';
-import { BagFilters, Equipment, EquipmentSlots, EquipmentSlot, EquipmentStats, InBagFilter, ItemInfo, ItemWeight, SlotFor, Attributes } from '../data/HighlandCampaign.js';
+import { BagFilters, Equipment, EquipmentSlots, EquipmentSlot, EquipmentStats, InBagFilter, ItemInfo, ItemWeight, SlotFor, Attributes, VendorStock, MerchantTab, MerchantTabs, VendorSpecialty } from '../data/HighlandCampaign.js';
 import { WorldMapDisplay } from '../data/WorldMaps.js';
 import { BattleRules, Commands, Facings, GetAbilityProfile } from '../data/BattleRules.js';
 import { ActiveSkills, SkillTrees } from '../data/ClassSkills.js';
+import { GrimoireEntries, GrimoirePanel } from './GrimoirePanel.js';
+import { MerchantPanel } from './MerchantPanel.js';
 import { ControlModes, ControlSettings } from '../input/ControlModes.js';
 import { BattleConsumables, CommandAvailable } from '../data/HighlandActions.js';
 import { CombatDock, DockLayout } from './CombatDock.js';
@@ -15,6 +17,21 @@ import { NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
 
 export { DockLayout, InventoryLayout, EquipmentLayout, NetworkFormLayout };
 
+/**
+ * The placement strip: 30px tall in the dock's message row (or just above the console/mobile
+ * bottom bar), so the whole arena and every deployment tile stay visible above it.
+ * @param {number} width Screen width. @param {number} height Screen height.
+ * @param {Object|null} dock `DockLayout` when the PC dock is up.
+ */
+export function PlacementStripLayout(width, height, dock = null) {
+    const stripHeight = 30, x = 10;
+    const y = dock ? dock.message.y - 3 : height - 108 - stripHeight - 8;
+    const stripWidth = Math.min(width - 20, Math.max(dock?.message.width ?? 0, 380));
+    const buttonWidth = Math.min(150, Math.max(110, stripWidth * 0.32));
+    return { x, y, width: stripWidth, height: stripHeight,
+        button: { x: x + stripWidth - buttonWidth - 4, y: y + 3, width: buttonWidth, height: stripHeight - 6 } };
+}
+
 /** World log: messages kept, and lines shown above the exploration bar. */
 const LogLimit = 30, LogLines = 3;
 /** Longest chat line the server accepts. */
@@ -23,13 +40,8 @@ const CreationMessage = 'Choose a calling to begin your journey.';
 const RarityOrder = Object.freeze({ epic: 0, rare: 1, uncommon: 2, common: 3 });
 const CategoryOrder = Object.freeze(['Weapons', 'Armor', 'Accessories', 'Consumables', 'Special', 'Materials']);
 
-/** What each vendor stocks: gear by specialty, consumables at the alchemist. */
-export const VendorStock = Object.freeze({
-    weapon: ['Highland Edge', 'Runed Staff'],
-    armor: ['Ranger Leathers', 'Iron Kilt', 'Scout Helm', 'Travel Belt', 'Leather Gloves', 'Trail Boots', 'Oak Shield',
-        'Wool Cloak', 'Shadow Cape', 'Amber Amulet', 'Iron Band', 'Focus Ring', 'Swiftstride Boots', 'Tempest Mantle'],
-    consumable: ['Potion', 'Ether', 'Antidote', 'Scroll of Focus', 'Scroll of Stride'],
-});
+/** What each vendor stocks (now game data, see HighlandCampaign.js / GameData.js). */
+export { VendorStock };
 
 export function RadialMenuLayout(width, height, count, progress, center, bounds = { top: 0, bottom: height }) {
     const radius = Math.max(30, Math.min(72, Math.min(width, height) * 0.16, (bounds.bottom - bounds.top) / 2 - 22));
@@ -96,6 +108,12 @@ export function RadialMenuHitTest(point, layout) {
 const CustomOptions = Object.freeze(['autoRadial', 'smartTarget', 'dock', 'largeTargets']);
 
 /** Compact status bars and optional side panels keep the 3D field visible. */
+/** The result screen's title: the patrol falls, or the hero (alone) or party does. */
+export function BattleResultTitle(result, pawns = []) {
+    if (result === 'VICTORY') return 'PATROL DEFEATED';
+    return (pawns ?? []).filter(pawn => pawn.stats.team === 'ally').length > 1 ? 'PARTY DEFEATED' : 'HERO DEFEATED';
+}
+
 export class TacticalHUD {
     constructor(level) {
         this.level = level;
@@ -138,7 +156,7 @@ export class TacticalHUD {
         }));
         this.barItems = [
             { label: 'Character', shortcut: 'C', panel: 'hero', icon: 'character' },
-            { label: 'Skills', shortcut: 'K', panel: 'skills', icon: 'skills' },
+            { label: 'Grimoire', shortcut: 'K', panel: 'skills', icon: 'skills' },
             { label: 'Inventory', shortcut: 'I', panel: 'bag', icon: 'bag' },
             { label: 'Equipment', shortcut: 'E', panel: 'gear', icon: 'gear' },
             { label: 'Map', shortcut: 'M', panel: 'map', icon: 'map' },
@@ -150,16 +168,6 @@ export class TacticalHUD {
             ...this.Button(category.toUpperCase(), () => this.SelectBagCategory(category)),
             category,
         }));
-        this.stock = Object.values(VendorStock).flat().map(name => ({ name, button: this.Button('', () => level.Buy(name)) }));
-        this.sellSlots = EquipmentSlots.map(slot => ({
-            slot: slot.id, button: this.Button(`SELL ${slot.label}`, () => level.SellEquipment(slot.id)),
-        }));
-        this.sellInventory = [...Object.keys(Equipment.weapons), ...Object.keys(Equipment.armor),
-            ...Object.keys(ItemInfo).filter(name => ItemInfo[name].sell)].map(name => ({
-            name, button: this.Button('', () => level.SellOwned(name)),
-        }));
-        this.shopPrevious = this.Button('‹', () => this.SelectShopPage(this.shopPage - 1));
-        this.shopNext = this.Button('›', () => this.SelectShopPage(this.shopPage + 1));
         this.shopTabs = [
             this.Button('BUY', () => this.SelectShopTab('buy')),
             this.Button('SELL', () => this.SelectShopTab('sell')),
@@ -171,10 +179,9 @@ export class TacticalHUD {
             this.Button('?', () => this.help.Toggle()),
         ];
         this.commands = Commands.map((label, index) => this.Button(label, () => level.controls.SelectCommand(index)));
-        this.skillNodeButtons = Object.values(SkillTrees).flat().map(skill => ({
-            ...this.Button('LEARN', () => level.LearnSkill(skill.id)),
-            skill,
-        }));
+        this.grimoire = new GrimoirePanel(this);
+        this.merchantTab = null;
+        this.merchant = new MerchantPanel(this);
         this.skillChoiceButtons = Object.values(SkillTrees).flat()
             .filter(skill => skill.kind === 'active')
             .map(skill => ({
@@ -198,6 +205,7 @@ export class TacticalHUD {
             save: this.Button('SAVE ADVENTURE', () => level.SaveGame()),
             companion: this.Button('TOGGLE ORIN', () => level.ToggleCompanion()),
             return: this.Button('RETURN TO EXPLORATION', () => level.ReturnToExplore()),
+            startBattle: this.Button('START BATTLE ⏎', () => level.actions.StartBattle()),
             close: this.Button('×', () => { this.panel = null; }),
         };
         this.attributeSelection = 0;
@@ -209,6 +217,7 @@ export class TacticalHUD {
         this.mapZones = WorldMapDisplay('').zones.map((zone, index) =>
             this.Button('', () => { this.mapSelection = index; }));
         this.modeButtons = ControlModes.map(mode => this.Button(mode.toUpperCase(), () => this.SetControlMode(mode)));
+        this.turnOrderButton = this.Button('TURN ORDER', () => this.ToggleTurnOrder());
         this.customRadial = this.Button('', () => this.SetCustomOption('autoRadial'));
         this.customTarget = this.Button('', () => this.SetCustomOption('smartTarget'));
         this.customDock = this.Button('', () => this.SetCustomOption('dock'));
@@ -377,7 +386,7 @@ export class TacticalHUD {
         if (l.exploring === 'battle')
             for (const pawn of l.pawns ?? []) { if (pawn.stats.hp > 0) dot(pawn.stats, pawn.stats.team === 'ally' ? '#72d4b0' : '#f06b5b', 1.8); }
         else {
-            for (const portal of [l.zone?.portal, l.zone?.returnPortal]) dot(portal, '#6fb7ff', 1.8);
+            for (const portal of l.zone?.portals ?? [l.zone?.portal, l.zone?.returnPortal]) dot(portal, '#6fb7ff', 1.8);
             for (const vendor of l.vendors ?? []) dot(vendor.stats, '#e5c46d');
             for (const group of l.GroupLeaders?.() ?? []) dot(group.stats, '#f06b5b', 1.8);
             dot(l.player?.stats, '#ffffff', 2.2);
@@ -442,14 +451,15 @@ export class TacticalHUD {
         this.mapSelection = (this.mapSelection + step + this.mapZones.length) % this.mapZones.length;
     }
 
+    /** Grimoire entries: the basic ability first, then the class skill tree. */
     MoveSkillTreeSelection(step) {
-        const tree = SkillTrees[this.level.campaign.hero.archetype] ?? [];
-        if (tree.length) this.skillTreeSelection = (this.skillTreeSelection + step + tree.length) % tree.length;
+        const count = GrimoireEntries(this.level.campaign).length;
+        if (count) this.skillTreeSelection = (this.skillTreeSelection + step + count) % count;
     }
 
     ActivateSkillTreeSelection() {
-        const skill = SkillTrees[this.level.campaign.hero.archetype]?.[this.skillTreeSelection];
-        if (skill) this.level.LearnSkill(skill.id);
+        const entry = GrimoireEntries(this.level.campaign)[this.skillTreeSelection];
+        if (entry && entry.kind !== 'basic') this.level.LearnSkill(entry.id);
     }
 
     FocusOrSelectSkill(id) {
@@ -494,16 +504,31 @@ export class TacticalHUD {
         this.settingsSelection = ControlModes.length + CustomOptions.indexOf(option);
     }
 
+    /** Offline battles switch between CT and initiative turns (Online and LAN always use initiative). */
+    ToggleTurnOrder() {
+        const settings = this.level.controlSettings;
+        if (this.level.signedIn) return false;
+        const turnOrder = settings.turnOrder === 'initiative' ? 'ct' : 'initiative';
+        this.level.SetControlSettings(ControlSettings(settings.mode, { ...settings, turnOrder }));
+        this.settingsSelection = ControlModes.length + this.SettingsCustomCount();
+        return true;
+    }
+
+    SettingsCustomCount() {
+        return this.level.controlSettings.mode === 'Personalizado' ? CustomOptions.length : 0;
+    }
+
     MoveSettingsSelection(step) {
-        const count = ControlModes.length + (this.level.controlSettings.mode === 'Personalizado' ? CustomOptions.length : 0) + 1;
+        // Modes, then the custom toggles (Personalizado), then Turn order and Help.
+        const count = ControlModes.length + this.SettingsCustomCount() + 2;
         this.settingsSelection = (this.settingsSelection + step + count) % count;
     }
 
     ActivateSettingsSelection() {
-        const selection = this.settingsSelection, custom = selection - ControlModes.length;
+        const selection = this.settingsSelection, custom = selection - ControlModes.length, customCount = this.SettingsCustomCount();
         if (selection < ControlModes.length) this.SetControlMode(ControlModes[selection]);
-        else if (this.level.controlSettings.mode === 'Personalizado' && custom < CustomOptions.length)
-            this.SetCustomOption(CustomOptions[custom]);
+        else if (custom < customCount) this.SetCustomOption(CustomOptions[custom]);
+        else if (custom === customCount) this.ToggleTurnOrder();
         else this.help.Toggle();
     }
 
@@ -874,8 +899,8 @@ export class TacticalHUD {
 
     /** Whether a point is over a HUD panel drawn on top of the battlefield. */
     PointOverHud(point) {
-        const rect = this.inspectionRect;
-        return Boolean(rect && point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
+        const inside = rect => Boolean(rect && point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
+        return inside(this.inspectionRect) || (this.level.turn?.phase === 'placement' && inside(this.placementRect));
     }
 
     /** The PC dock's hovered hotbar slot (its range is previewed on the grid), or null. */
@@ -914,6 +939,24 @@ export class TacticalHUD {
         else this.DrawBattleBar(inspected, preview, statuses);
         if (inspected && !this.ringOpen) this.DrawBattleInspection(inspected, preview, statuses);
         this.DrawBattleOverlays();
+        if (t.phase === 'placement') this.DrawPlacement();
+    }
+
+    /**
+     * Placement phase prompt: one slim strip in the message row above the bottom bar (never over
+     * the arena), with the deploy hint, the turn order and an inline START BATTLE button.
+     */
+    DrawPlacement() {
+        const { level: l, screen: s, frame: f } = this;
+        const rect = this.placementRect = PlacementStripLayout(s.Width, s.Height,
+            l.controlSettings?.dock ? DockLayout(s.Width, s.Height, Boolean(l.controlSettings.largeTargets)) : null);
+        f.Panel(rect);
+        const order = l.turn.order === 'initiative' ? 'initiative order' : 'CT order';
+        f.Text('DEPLOY', rect.x + 10, rect.y + 19, { size: 11, weight: 700, color: f.theme.gold });
+        f.Text(`Click a blue tile for ${l.player?.stats.name ?? 'your hero'} · ${order}`, rect.x + 64, rect.y + 19, {
+            size: 10, maxWidth: rect.button.x - rect.x - 72,
+        });
+        this.Place(this.panelButtons.startBattle, rect.button.x, rect.button.y, rect.button.width, rect.button.height, true, true);
     }
 
     /** The radial-first bottom bar (Console, Mobile): phase buttons, message and turn queue. */
@@ -924,7 +967,7 @@ export class TacticalHUD {
         const active = t.active?.stats, tile = t.cursor ? l.grid.Get(t.cursor.col, t.cursor.row) : null;
         const description = active
             ? `${active.name}${active.role ? ` · ${active.role.toUpperCase()}` : ''} · HP ${active.hp}/${active.maxHp} · DEF ${active.defense} · ${this.BudgetText(active)}`
-            : `${l.zone.name} patrol · CT advances by speed`;
+            : `${l.zone.name} patrol · ${t.order === 'initiative' ? `Initiative round ${Math.max(1, t.round)}` : 'CT advances by speed'}`;
         f.Text(description, 21, y + 20, { size: 12, weight: 700, maxWidth: width - 22 });
         const inspection = inspected
             ? `${inspected.stats.name} · ${inspected.stats.role ?? inspected.stats.team} · Lv ${inspected.stats.level ?? 1} · HP ${inspected.stats.hp}/${inspected.stats.maxHp}${statuses ? ` · ${statuses}` : ''}${preview ? preview.heal !== undefined ? ` · +${preview.heal} HP` : preview.shield !== undefined ? ` · ${preview.shield} SHIELD` : preview.haste !== undefined ? ` · HASTE ${preview.haste} turns` : ` · ${preview.chance}% / ${preview.damage} dmg` : ''} · ${GetAbilityProfile(inspected.stats, inspected.stats.basicAbility).name}`
@@ -972,7 +1015,7 @@ export class TacticalHUD {
         queue.forEach((pawn, index) => {
             const cx = 27 + index * Math.min(95, (width - 30) / 4), cy = y - 24, context = s.Context;
             this.DrawUnitPortrait(context, cx, cy, pawn.stats, pawn === t.active);
-            f.Text(`${Math.floor(pawn.stats.ct)}`, cx + 17, cy + 3, { size: 8, color: f.theme.gold });
+            if (t.order !== 'initiative') f.Text(`${Math.floor(pawn.stats.ct)}`, cx + 17, cy + 3, { size: 8, color: f.theme.gold });
         });
     }
 
@@ -1170,6 +1213,38 @@ export class TacticalHUD {
         this.shopSelection = 0;
     }
 
+    /** Merchant tabs for a vendor: each enabled when it has stock, something to sell or a buyback. */
+    MerchantTabStates(specialty) {
+        const campaign = this.level.campaign;
+        const sellable = this.SellOffers(specialty).map(offer => MerchantTab(offer.name));
+        return MerchantTabs.map(tab => ({
+            tab,
+            enabled: tab === 'Buyback'
+                ? campaign.buyback.some(entry => VendorSpecialty(entry.item) === specialty)
+                : (VendorStock[specialty] ?? []).some(name => MerchantTab(name) === tab) || sellable.includes(tab),
+        }));
+    }
+
+    /** The first tab a vendor has anything on (its stock first). */
+    FirstMerchantTab(specialty) {
+        const stock = (VendorStock[specialty] ?? []).map(name => MerchantTab(name));
+        return MerchantTabs.find(tab => stock.includes(tab)) ?? this.MerchantTabStates(specialty).find(state => state.enabled)?.tab ?? null;
+    }
+
+    SelectMerchantTab(tab) {
+        this.merchantTab = tab;
+        this.shopPage = 0;
+        this.shopSelection = 0;
+    }
+
+    /** [ / ]: the previous or next enabled merchant tab. */
+    CycleMerchantTab(step) {
+        const states = this.MerchantTabStates(this.level.activeVendor?.stats.specialty).filter(state => state.enabled);
+        if (!states.length) return;
+        const index = states.findIndex(state => state.tab === this.merchantTab);
+        this.SelectMerchantTab(states[(index + step + states.length) % states.length].tab);
+    }
+
     SelectShopPage(page) {
         const count = this.ShopOffers().length;
         this.shopPage = Math.max(0, Math.min(Math.max(0, Math.ceil(count / 2) - 1), page));
@@ -1183,32 +1258,43 @@ export class TacticalHUD {
         this.shopPage = Math.floor(this.shopSelection / 2);
     }
 
+    /**
+     * The offers on the open merchant tab: the vendor's stock (Buy), what it buys from you
+     * (Sell) or your recent sales to it (Buyback). Without a tab, every offer.
+     */
     ShopOffers() {
         const { campaign, activeVendor } = this.level;
         const specialty = activeVendor?.stats.specialty;
-        const entry = name => this.sellInventory.find(item => item.name === name);
-        if (this.shopTab === 'sell') {
-            if (specialty === 'consumable')
-                return Object.entries(campaign.inventory)
-                    .filter(([name, count]) => count > 0 && ItemInfo[name]?.sell && !EquipmentStats(name))
-                    .map(([name]) => ({ ...entry(name), name, slot: null, source: 'bag', price: ItemInfo[name].sell }));
-            if (specialty !== 'weapon' && specialty !== 'armor') return [];
-            const equipped = this.sellSlots.filter(item => {
-                const name = campaign.equipment[item.slot];
-                return name && (item.slot === 'weapon' ? 'weapon' : 'armor') === specialty
-                    && (EquipmentStats(name)?.price ?? 0) > 0;
-            }).map(item => ({ ...item, name: campaign.equipment[item.slot], source: 'equipped' }));
-            const bag = this.sellInventory.filter(item => (campaign.inventory[item.name] ?? 0) > 0
-                && (EquipmentStats(item.name)?.price ?? 0) > 0
-                && (EquipmentSlot(item.name) === 'weapon' ? 'weapon' : 'armor') === specialty)
-                .map(item => ({ ...item, slot: EquipmentSlot(item.name), source: 'bag' }));
-            return [...equipped, ...bag].map(offer => ({ ...offer, price: Math.floor(EquipmentStats(offer.name).price / 2) }));
-        }
+        if (this.merchantTab === 'Buyback')
+            return campaign.buyback.filter(entry => VendorSpecialty(entry.item) === specialty)
+                .map(entry => ({ name: entry.item, price: entry.price, slot: null, source: 'buyback' }));
+        const offers = this.shopTab === 'sell' ? this.SellOffers(specialty) : this.BuyOffers(specialty);
+        return this.merchantTab ? offers.filter(offer => MerchantTab(offer.name) === this.merchantTab) : offers;
+    }
+
+    BuyOffers(specialty) {
         return (VendorStock[specialty] ?? []).map(name => ({
-            name, button: this.stock?.find(item => item.name === name)?.button ?? null,
+            name,
             slot: ['Consumables', 'Special'].includes(ItemInfo[name].category) ? 'potion' : EquipmentSlot(name),
             price: EquipmentStats(name)?.price ?? ItemInfo[name].price,
         }));
+    }
+
+    /** What a vendor buys from you: equipped and carried gear of its kind (half price), or consumables and materials (alchemist). */
+    SellOffers(specialty) {
+        const { campaign } = this.level;
+        if (specialty === 'consumable')
+            return Object.entries(campaign.inventory)
+                .filter(([name, count]) => count > 0 && ItemInfo[name]?.sell && !EquipmentStats(name))
+                .map(([name]) => ({ name, slot: null, source: 'bag', price: ItemInfo[name].sell }));
+        if (specialty !== 'weapon' && specialty !== 'armor') return [];
+        const ofKind = name => (EquipmentStats(name)?.price ?? 0) > 0 && (EquipmentSlot(name) === 'weapon' ? 'weapon' : 'armor') === specialty;
+        const equipped = EquipmentSlots.filter(({ id }) => campaign.equipment[id] && ofKind(campaign.equipment[id]))
+            .map(({ id }) => ({ slot: id, name: campaign.equipment[id], source: 'equipped' }));
+        const bag = [...Object.keys(Equipment.weapons), ...Object.keys(Equipment.armor)]
+            .filter(name => (campaign.inventory[name] ?? 0) > 0 && ofKind(name))
+            .map(name => ({ name, slot: EquipmentSlot(name), source: 'bag' }));
+        return [...equipped, ...bag].map(offer => ({ ...offer, price: Math.floor(EquipmentStats(offer.name).price / 2) }));
     }
 
     ActivateShopOffer() {
@@ -1218,7 +1304,8 @@ export class TacticalHUD {
             else this.level.turn.message = 'There is nothing to trade here.';
             return;
         }
-        if (this.shopTab === 'buy') this.level.Buy(offer.name, offer.slot === 'potion' ? 'potion' : null);
+        if (offer.source === 'buyback') this.level.BuyBack(offer.name);
+        else if (this.shopTab === 'buy') this.level.Buy(offer.name, offer.slot === 'potion' ? 'potion' : null);
         else if (offer.source === 'equipped') this.level.SellEquipment(offer.slot);
         else if (!EquipmentStats(offer.name)) this.level.SellItem(offer.name);
         else this.level.SellOwned(offer.name);
@@ -1341,9 +1428,12 @@ export class TacticalHUD {
         const map = WorldMapDisplay(l.zone.id, l.campaign.clearedZones);
         const c = s.Context;
         const left = x + 12, top = y + 39, mapWidth = width - 24, mapHeight = height - 122;
-        const positions = map.zones.map((zone, index) => ({
-            x: left + mapWidth * zone.position.x,
-            y: top + mapHeight * [0.64, 0.39, 0.55][index],
+        // Each region sits at its authored map position, kept far enough from the edges for its
+        // 50x46 marker to stay on the map.
+        const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+        const positions = map.zones.map(zone => ({
+            x: clamp(left + mapWidth * zone.position.x, left + 25, left + mapWidth - 25),
+            y: clamp(top + mapHeight * zone.position.y, top + 23, top + mapHeight - 23),
         }));
         c.save();
         c.fillStyle = '#273d37';
@@ -1457,15 +1547,14 @@ export class TacticalHUD {
         if (!this.panel || this.level.exploring === 'creation') return;
         const { level: l, screen: s, frame: f } = this;
         const hero = l.campaign.hero, panel = this.panel;
-        const sheet = panel === 'bag' || panel === 'gear';
-        const width = Math.min(panel === 'map' ? 680 : sheet ? 720 : panel === 'settings' ? 380 : 300, s.Width - 20);
+        const sheet = panel === 'bag' || panel === 'gear' || panel === 'skills' || panel === 'shop';
+        const width = Math.min(panel === 'map' ? 680 : panel === 'shop' ? 540 : sheet ? 720 : panel === 'settings' ? 380 : 300, s.Width - 20);
         const x = panel === 'map' || sheet || panel === 'settings' ? (s.Width - width) / 2 : 10;
-        const sheetHeight = panel === 'bag' ? InventoryLayout(0, 0, width).height + 8 : panel === 'gear' ? EquipmentLayout(0, 0, width).height + 8 : 0;
+        const sheetHeight = panel === 'bag' ? InventoryLayout(0, 0, width).height + 8 : panel === 'gear' ? EquipmentLayout(0, 0, width).height + 8
+            : panel === 'skills' ? this.grimoire.Height(width) : panel === 'shop' ? this.merchant.Height(width) : 0;
         const y = sheet ? Math.max(10, Math.min(this.headerHeight + 16, s.Height - sheetHeight - 10)) : this.headerHeight + 16;
-        const heading = { hero: 'CHARACTER · ATTRIBUTES', bag: 'INVENTORY', gear: 'EQUIPMENT', skills: 'CLASS SKILL TREE', map: 'WORLD MAP', party: 'PARTY ROSTER', shop: 'HEARTHVALE VENDORS', settings: 'CONTROL & HUD MODE' }[panel];
-        const height = panel === 'shop' ? 276
-            : panel === 'settings' ? (l.controlSettings.mode === 'Personalizado' ? 340 : 212)
-            : panel === 'skills' ? 290
+        const heading = { hero: 'CHARACTER · ATTRIBUTES', bag: 'INVENTORY', gear: 'EQUIPMENT', skills: 'GRIMOIRE', map: 'WORLD MAP', party: 'PARTY ROSTER', shop: 'MERCHANT', settings: 'CONTROL & HUD MODE' }[panel];
+        const height = panel === 'settings' ? (l.controlSettings.mode === 'Personalizado' ? 372 : 244)
             : panel === 'hero' ? 366
                 : sheet ? sheetHeight
                     : panel === 'map' ? Math.min(410, Math.max(246, ExplorationBarLayout(s.Width, s.Height)[0].y - y - 10))
@@ -1488,8 +1577,13 @@ export class TacticalHUD {
             });
             if (!custom)
                 f.Text(`Dock ${settings.dock ? 'ON' : 'OFF'} · Radial ${settings.autoRadial ? 'ON' : 'OFF'} · Large ${settings.largeTargets ? 'ON' : 'OFF'}`, x + 14, y + 148, { size: 10, maxWidth: width - 28 });
-            this.Place(this.settingsHelp, x + 12, y + (custom ? 266 : 166), width - 24, 30, true,
+            const orderY = y + (custom ? 266 : 166), online = l.signedIn;
+            this.turnOrderButton.label = `TURN ORDER: ${online ? 'INITIATIVE (ONLINE)' : settings.turnOrder === 'initiative' ? 'INITIATIVE' : 'CT'}`;
+            this.Place(this.turnOrderButton, x + 12, orderY, width - 24, 28, !online,
                 this.settingsSelection === ControlModes.length + (custom ? CustomOptions.length : 0));
+            if (online) f.Text(this.turnOrderButton.label, x + 14, orderY + 18, { size: 10, color: f.theme.muted, maxWidth: width - 28 });
+            this.Place(this.settingsHelp, x + 12, orderY + 32, width - 24, 30, true,
+                this.settingsSelection === ControlModes.length + (custom ? CustomOptions.length : 0) + 1);
         }
         else if (panel === 'hero')
             this.DrawCharacterPanel(x, y, width, hero);
@@ -1512,85 +1606,10 @@ export class TacticalHUD {
                 this.Place(this.panelButtons.companion, x + 12, y + 146, width - 24, 30, true);
             }
         }
-        else if (panel === 'skills') {
-            const tree = SkillTrees[hero.archetype] ?? [];
-            f.Text(`${hero.className} · ${l.campaign.skillPoints} SP`, x + 14, y + 44, { size: 11, color: f.theme.gold });
-            tree.forEach((skill, index) => {
-                const learned = l.campaign.unlockedSkills.includes(skill.id);
-                const ready = skill.requires.every(required => l.campaign.unlockedSkills.includes(required));
-                const item = this.skillNodeButtons.find(entry => entry.skill.id === skill.id);
-                item.label = learned ? 'LEARNED' : ready && l.campaign.skillPoints > 0 ? 'UNLOCK' : 'LOCKED';
-                const nodeY = y + 64 + index * 30, c = s.Context;
-                c.save();
-                c.strokeStyle = learned ? '#80c6a0' : '#9a906b'; c.lineWidth = 2;
-                if (index > 0) { c.beginPath(); c.moveTo(x + 22, nodeY - 25); c.lineTo(x + 22, nodeY - 5); c.stroke(); }
-                c.beginPath(); c.arc(x + 22, nodeY, 5, 0, Math.PI * 2);
-                c.fillStyle = learned ? '#80c6a0' : this.skillTreeSelection === index ? '#f9cb5b' : '#26343a';
-                c.fill(); c.stroke(); c.restore();
-                const profile = skill.kind === 'active' ? GetAbilityProfile({}, skill.id) : null;
-                f.Text(`${skill.name} · ${profile ? `${profile.ap} AP` : 'PASSIVE'}`, x + 34, y + 63 + index * 30, { size: 10, weight: 700, maxWidth: width - 132 });
-                const requirement = skill.requires.map(id => tree.find(node => node.id === id)?.name ?? id).join(', ');
-                f.Text(requirement ? `Requires: ${requirement}` : 'Starting skill', x + 34, y + 76 + index * 30, { size: 8, maxWidth: width - 132 });
-                if (learned || !ready || l.campaign.skillPoints < 1)
-                    f.Text(learned ? 'LEARNED' : ready ? 'NEED 1 SP' : 'LOCKED', x + width - 14, y + 68 + index * 30, {
-                        size: 9, align: 'right', color: f.theme.muted,
-                    });
-                this.Place(item, x + width - 91, y + 52 + index * 30, 78, 24, !learned && ready && l.campaign.skillPoints > 0, this.skillTreeSelection === index);
-            });
-            if (tree[this.skillTreeSelection])
-                f.Text(tree[this.skillTreeSelection].description, x + 14, y + 64 + tree.length * 30 + 8, { size: 9, maxWidth: width - 28 });
-        }
-        else if (panel === 'shop') {
-            const vendor = l.activeVendor?.stats;
-            const context = s.Context;
-            const pointer = Touch.ToScreen(Input.instance.mouse.position, s);
-            const pointerMoved = this.PointerMoved(pointer);
-            context.save();
-            this.DrawVendorPortrait(context, x + 33, y + 63, vendor);
-            context.restore();
-            f.Text(vendor?.name ?? 'Hearthvale Vendor', x + 60, y + 52, { size: 11, weight: 700, maxWidth: width - 74 });
-            f.Text(vendor?.greeting ?? 'Welcome, traveler.', x + 60, y + 68, { size: 9, maxWidth: width - 74 });
-            f.Text(`${l.campaign.gold}G`, x + width - 12, y + 89, { size: 10, align: 'right', color: f.theme.gold });
-            this.shopTabs.forEach((item, index) =>
-                this.Place(item, x + 12 + index * ((width - 28) / 2 + 4), y + 94, (width - 28) / 2, 24, true,
-                    this.shopTab === ['buy', 'sell'][index]));
-            const offers = this.ShopOffers();
-            this.shopSelection = Math.max(0, Math.min(this.shopSelection, offers.length - 1));
-            this.shopPage = Math.floor(this.shopSelection / 2);
-            if (vendor?.specialty === 'rest' && this.shopTab === 'buy')
-                this.Place(this.panelButtons.rest, x + 12, y + 126, width - 24, 30, true);
-            else if (!offers.length)
-                f.Text(vendor?.specialty === 'rest' ? 'The trainer offers rest, not trade.' : 'No items to trade.', x + 14, y + 146, { size: 10 });
-            else {
-                offers.slice(this.shopPage * 2, this.shopPage * 2 + 2).forEach((offer, index) => {
-                    const itemY = y + 126 + index * 48, absolute = this.shopPage * 2 + index;
-                    if (pointerMoved && pointer.x >= x + 12 && pointer.x <= x + width - 12 && pointer.y >= itemY && pointer.y <= itemY + 28)
-                        this.shopSelection = absolute;
-                    offer.button.label = `${this.shopTab === 'buy' ? 'BUY' : 'SELL'} ${offer.name.toUpperCase()} · ${offer.price}G`;
-                    this.Place(offer.button, x + 12, itemY, width - 58, 28, true, this.shopSelection === absolute);
-                    this.DrawBagIcon({ name: offer.name }, { x: x + width - 37, y: itemY + 4, width: 22, height: 20 });
-                    const owned = l.campaign.BagItems().find(item => item.name === offer.name)?.count ?? 0;
-                    const source = offer.source === 'equipped' ? 'EQUIPPED · ' : '';
-                    const detail = !EquipmentStats(offer.name) ? this.ItemModifiers(offer.name) : `${this.ItemModifiers(offer.name)} · Δ ${this.GearComparison(offer.name)}`;
-                    f.Text(`${source}OWNED ${owned} · ${detail}`, x + 14, itemY + 40, { size: 8, color: f.theme.muted, maxWidth: width - 28 });
-                });
-                this.DrawShopPages(x, y, width, offers.length);
-                const selected = offers[this.shopSelection];
-                const owned = l.campaign.BagItems().find(item => item.name === selected.name)?.count ?? 0;
-                const description = ItemInfo[selected.name]?.description;
-                if (description) f.Text(description, x + 14, y + 271, { size: 9, maxWidth: width - 28 });
-                this.DrawItemHint(selected.name, owned, `Enter: ${this.shopTab === 'buy' ? 'Buy' : 'Sell'} ${selected.price}G`, x, y, width, 276);
-            }
-            f.Text(l.turn.message, x + 14, y + 225, { size: 9, color: f.theme.gold, maxWidth: width - 28 });
-        }
-    }
-
-    DrawShopPages(x, y, width, count) {
-        const pages = Math.ceil(count / 2);
-        if (pages <= 1) return;
-        this.Place(this.shopPrevious, x + 12, y + 238, 35, 25, this.shopPage > 0);
-        this.frame.Text(`${this.shopPage + 1} / ${pages}`, x + width / 2, y + 254, { size: 10, align: 'center' });
-        this.Place(this.shopNext, x + width - 47, y + 238, 35, 25, this.shopPage + 1 < pages);
+        else if (panel === 'skills')
+            this.grimoire.Draw(x, y, width);
+        else if (panel === 'shop')
+            this.merchant.Draw(x, y, width);
     }
 
     Draw() {
@@ -1618,6 +1637,7 @@ export class TacticalHUD {
                         });
                 }
                 this.DrawPlayerLabels();
+                this.DrawPortalLabel();
                 if (nearest?.distance <= 1) this.DrawVendorPrompt(nearest.vendor);
             }
             if (l.hoveredEncounter)
@@ -1626,7 +1646,7 @@ export class TacticalHUD {
         else if (l.exploring === 'result') {
             const width = Math.min(420, s.Width - 32), x = (s.Width - width) / 2, y = (s.Height - 132) / 2;
             this.frame.Panel({ x, y, width, height: 120 });
-            this.frame.Text(l.turn.result === 'VICTORY' ? 'PATROL DEFEATED' : 'PARTY DEFEATED', s.Width / 2, y + 34, {
+            this.frame.Text(BattleResultTitle(l.turn.result, l.pawns), s.Width / 2, y + 34, {
                 size: 20, align: 'center', weight: 700, color: this.frame.theme.gold,
             });
             this.frame.Text(l.turn.message, s.Width / 2, y + 57, { size: 11, align: 'center', maxWidth: width - 24 });
@@ -1634,6 +1654,24 @@ export class TacticalHUD {
         }
         this.DrawRingMenu();
         this.help.OnDrawn();
+    }
+
+    /**
+     * The destination over the portal gate the hero stands near, in the route's colour; a locked
+     * route shows a padlock and why it is closed.
+     */
+    DrawPortalLabel() {
+        const { level: l, screen: s, frame: f } = this;
+        const near = l.portalGates?.Near(l.player?.stats, l.campaign.clearedZones);
+        const tile = near && l.grid.Get(near.gate.portal.col, near.gate.portal.row);
+        if (!tile) return;
+        const world = l.terrain.World(tile);
+        const projected = l.camera.Project(new Vector3D(world.x, world.y + 2.05, world.z), s.Width, s.Height);
+        if (!projected.visible) return;
+        const color = near.kind === 'locked' ? '#ed9c91' : near.kind === 'back' ? '#8fd3ff' : f.theme.gold;
+        const label = near.gate.portal.label ?? near.gate.portal.to;
+        f.Text(`${near.kind === 'locked' ? '🔒 ' : ''}${label}`, projected.x, projected.y, { size: 11, align: 'center', weight: 700, color, maxWidth: 220 });
+        if (near.lock) f.Text(near.lock, projected.x, projected.y + 14, { size: 9, align: 'center', color: '#ed9c91', maxWidth: 240 });
     }
 
     /** Names over the other players in the zone (crossed swords while they fight a battle). */

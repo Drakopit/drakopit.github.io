@@ -28,6 +28,18 @@ export class RemoteActions extends HighlandActions {
         return ok;
     }
 
+    Place(tile) {
+        const ok = super.Place(tile);
+        if (ok) this.link.Command({ action: 'place', col: tile.col, row: tile.row });
+        return ok;
+    }
+
+    StartBattle() {
+        const ok = super.StartBattle();
+        if (ok) this.link.Command({ action: 'start' });
+        return ok;
+    }
+
     EndTurn() {
         const hero = this.state.turn.active;
         const ok = super.EndTurn();

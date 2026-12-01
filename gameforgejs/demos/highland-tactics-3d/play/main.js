@@ -14,5 +14,12 @@ BootstrapGame({
         new HighlandLevel('whispering-woods'),
         new HighlandLevel('sunken-ruins'),
         new HighlandLevel('battlefield'),
+        new HighlandLevel('hearthvale-arena'),
+        new HighlandLevel('mistfell-arena'),
+        new HighlandLevel('ashen-ridge-arena'),
+        new HighlandLevel('highland-citadel-arena'),
+        new HighlandLevel('sunlit-meadow-arena'),
+        new HighlandLevel('whispering-woods-arena'),
+        new HighlandLevel('sunken-ruins-arena'),
     ],
 });

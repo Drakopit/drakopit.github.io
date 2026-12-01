@@ -48,7 +48,7 @@ export function Resisted(amount, percent = 0) {
 }
 
 /** Gear: `slot` is the kind of slot an item fits (rings fit either ring slot). */
-export const Equipment = Object.freeze({
+export const Equipment = {
     weapons: {
         'Training Blade': { attack: 0, price: 0 },
         'Highland Edge': { attack: 4, price: 45 },
@@ -73,7 +73,7 @@ export const Equipment = Object.freeze({
         'Shadow Cape': { slot: 'cloak', speed: 3, resist: { poison: 15 }, price: 45 },
         'Tempest Mantle': { slot: 'cloak', ap: 1, defense: 1, resist: { arcane: 15 }, price: 240 },
     },
-});
+};
 
 /** The paper doll, in display order. `accepts` is the item slot kind each one takes. */
 export const EquipmentSlots = Object.freeze([
@@ -117,7 +117,7 @@ export function SlotFor(item, equipment) {
  * Item catalogue. Consumables carry `use` (battle AP cost and effect) and `price`/`sell`;
  * resources only sell. Gear prices live in `Equipment`.
  */
-export const ItemInfo = Object.freeze({
+export const ItemInfo = {
     Potion: { category: 'Consumables', rarity: 'common', description: 'Restores 24 HP. Use only when wounded.', icon: 'potion', price: 15, sell: 5, use: { ap: 2, heal: 24 } },
     Ether: { category: 'Consumables', rarity: 'uncommon', description: 'Restores 2 AP in battle, once per turn.', icon: 'ether', price: 25, sell: 8, use: { ap: 0, restoreAp: 2, perTurn: 1 } },
     Antidote: { category: 'Consumables', rarity: 'common', description: 'Cures poison, burn and slow in battle.', icon: 'antidote', price: 12, sell: 4, use: { ap: 1, cleanse: true } },
@@ -146,9 +146,19 @@ export const ItemInfo = Object.freeze({
     'Wool Cloak': { category: 'Armor', rarity: 'common', description: 'A warm cloak against the highland wind.', icon: 'cloak' },
     'Shadow Cape': { category: 'Armor', rarity: 'rare', description: 'A dark cape that moves like smoke.', icon: 'cloak' },
     'Tempest Mantle': { category: 'Armor', rarity: 'epic', description: 'A storm-woven mantle: +1 AP every turn.', icon: 'cloak' },
-});
+};
 
-/** Backpack filters: each lists the item categories it shows. */
+/**
+ * What each vendor stocks, by specialty: gear at the smiths, consumables at the alchemist
+ * (the `shop_inventories` table; see GameData.js).
+ */
+export const VendorStock = {
+    weapon: ['Highland Edge', 'Runed Staff'],
+    armor: ['Ranger Leathers', 'Iron Kilt', 'Scout Helm', 'Travel Belt', 'Leather Gloves', 'Trail Boots', 'Oak Shield',
+        'Wool Cloak', 'Shadow Cape', 'Amber Amulet', 'Iron Band', 'Focus Ring', 'Swiftstride Boots', 'Tempest Mantle'],
+    consumable: ['Potion', 'Ether', 'Antidote', 'Scroll of Focus', 'Scroll of Stride'],
+};
+
 /**
  * Inventory tabs. `categories` lists the item categories a tab shows (null: every item);
  * the Special tab also lists any gear that raises AP or MP.
@@ -184,10 +194,36 @@ export const BackpackSlots = 40;
 
 const EmptyEquipment = () => Object.fromEntries(EquipmentSlots.map(slot => [slot.id, null]));
 
+/** How many recent sales a campaign keeps for buyback. */
+export const BuybackLimit = 8;
+
+/** The merchant panel's tabs, in order. */
+export const MerchantTabs = Object.freeze(['Weapons', 'Armor', 'Consumables', 'Relics', 'Buyback']);
+
+/** The merchant tab an item is listed under (accessories and scrolls are Relics; materials sell with consumables). */
+export function MerchantTab(item) {
+    const category = ItemInfo[item]?.category;
+    if (category === 'Weapons') return 'Weapons';
+    if (category === 'Armor') return 'Armor';
+    if (category === 'Accessories' || category === 'Special') return 'Relics';
+    if (category === 'Consumables' || category === 'Materials') return 'Consumables';
+    return null;
+}
+
+/** The Hearthvale vendor that trades an item: `weapon`, `armor` or `consumable` (the alchemist). */
+export function VendorSpecialty(item) {
+    const info = ItemInfo[item];
+    if (!info) return null;
+    if (['Consumables', 'Special', 'Materials'].includes(info.category)) return 'consumable';
+    return EquipmentSlot(item) === 'weapon' ? 'weapon' : 'armor';
+}
+
 export class HighlandCampaign {
     constructor() {
         this.hero = null;
         this.gold = 50;
+        /** Recent sales, newest first (`{ item, price }`): each can be bought back once for what it sold for. */
+        this.buyback = [];
         this.inventory = { Potion: 2 };
         this.equipment = { ...EmptyEquipment(), weapon: 'Training Blade', armor: 'Wool Coat' };
         this.skillPoints = 0;
@@ -212,6 +248,7 @@ export class HighlandCampaign {
             attributes: { ...this.attributes }, attributePoints: this.attributePoints, permanent: { ...this.permanent },
             clearedZones: [...this.clearedZones], zoneId: this.zoneId, companionDeployed: this.companionDeployed,
             companion: { ...this.companion },
+            buyback: this.buyback.map(entry => ({ ...entry })),
         };
     }
 
@@ -289,6 +326,10 @@ export class HighlandCampaign {
         campaign.zoneId = zone.id;
         campaign.companionDeployed = data.companionDeployed;
         campaign.companion = { level: companion.level, xp: companion.xp, hp: companion.hp };
+        const buyback = data.buyback ?? [];
+        if (!Array.isArray(buyback) || buyback.length > BuybackLimit
+            || buyback.some(entry => !entry || !Object.hasOwn(ItemInfo, entry.item) || !validNumber(entry.price))) invalid();
+        campaign.buyback = buyback.map(({ item, price }) => ({ item, price }));
         Object.assign(campaign.hero, { name: hero.name, level: hero.level, xp: hero.xp,
             nextXp: 60 + (hero.level - 1) * 40, col: hero.col, row: hero.row, facing: hero.facing,
             skillPoints: campaign.skillPoints, unlockedSkills: [...learned] });
@@ -552,6 +593,25 @@ export class HighlandCampaign {
         if (!info?.sell || !(this.inventory[item] > 0)) return false;
         this.inventory[item]--;
         this.gold += info.sell;
+        this.RecordSale(item, info.sell);
+        return true;
+    }
+
+    /** Remembers a sale for buyback (newest first, at most `BuybackLimit`). */
+    RecordSale(item, price) {
+        this.buyback = [{ item, price }, ...this.buyback].slice(0, BuybackLimit);
+    }
+
+    /**
+     * Buys back the most recent sale of `item` for the gold it sold for; it returns to the
+     * backpack. Only sales this campaign recorded can come back (the MMO server keeps its own).
+     */
+    BuyBack(item) {
+        const index = this.buyback.findIndex(entry => entry.item === item);
+        if (!this.hero || index < 0 || this.gold < this.buyback[index].price) return false;
+        this.gold -= this.buyback[index].price;
+        this.inventory[item] = (this.inventory[item] ?? 0) + 1;
+        this.buyback.splice(index, 1);
         return true;
     }
 
@@ -568,6 +628,7 @@ export class HighlandCampaign {
         const offer = EquipmentStats(item);
         if (!offer || offer.price === 0) return false;
         this.gold += Math.floor(offer.price / 2);
+        this.RecordSale(item, Math.floor(offer.price / 2));
         const fallback = slot === 'weapon' ? 'Training Blade' : slot === 'armor' ? 'Wool Coat' : null;
         this.equipment[slot] = fallback;
         if (fallback && this.inventory[fallback] > 0) this.inventory[fallback]--;
@@ -580,6 +641,7 @@ export class HighlandCampaign {
         if (!offer || offer.price <= 0 || !(this.inventory[item] > 0)) return false;
         this.inventory[item]--;
         this.gold += Math.floor(offer.price / 2);
+        this.RecordSale(item, Math.floor(offer.price / 2));
         return true;
     }
 

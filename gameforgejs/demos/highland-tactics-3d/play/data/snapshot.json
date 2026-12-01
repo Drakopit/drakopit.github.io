@@ -1,0 +1,1689 @@
+{
+  "format": "highland.gamedata",
+  "version": 1,
+  "skills": [
+    {
+      "id": "strike",
+      "archetype": null,
+      "kind": "ability",
+      "name": "Strike",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": 1,
+      "effects": {},
+      "bonuses": null
+    },
+    {
+      "id": "cleave",
+      "archetype": "vanguard",
+      "kind": "ability",
+      "name": "Cleave",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": 1,
+      "effects": {
+        "splash": 0.55
+      },
+      "bonuses": null
+    },
+    {
+      "id": "quick-shot",
+      "archetype": "ranger",
+      "kind": "ability",
+      "name": "Quick Shot",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.9,
+      "effects": {},
+      "bonuses": null
+    },
+    {
+      "id": "spark",
+      "archetype": "arcanist",
+      "kind": "ability",
+      "name": "Spark",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 3,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 1.1,
+      "effects": {
+        "magic": true,
+        "expose": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "radiant-bolt",
+      "archetype": "cleric",
+      "kind": "ability",
+      "name": "Radiant Bolt",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 2,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.85,
+      "effects": {
+        "magic": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "guard-bash",
+      "archetype": null,
+      "kind": "ability",
+      "name": "Guard Bash",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.85,
+      "effects": {
+        "stun": true,
+        "knockback": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "hound-bite",
+      "archetype": null,
+      "kind": "ability",
+      "name": "Hound Bite",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": 1,
+      "effects": {
+        "backBonus": 0.3
+      },
+      "bonuses": null
+    },
+    {
+      "id": "ember-flare",
+      "archetype": null,
+      "kind": "ability",
+      "name": "Ember Flare",
+      "description": "",
+      "requires": [],
+      "tree_order": null,
+      "ap_cost": 3,
+      "max_casts_per_turn": 1,
+      "cooldown": null,
+      "range": 3,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.9,
+      "effects": {
+        "magic": true,
+        "burn": 1,
+        "splash": 0.5
+      },
+      "bonuses": null
+    },
+    {
+      "id": "shield-bash",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Shield Bash",
+      "description": "Strike a nearby foe and stun them.",
+      "requires": [],
+      "tree_order": 0,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": 1,
+      "effects": {
+        "stun": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "sweeping-strike",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Sweeping Strike",
+      "description": "A close cone strike.",
+      "requires": [
+        "iron-vow"
+      ],
+      "tree_order": 2,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": "cone",
+      "power": 1.2,
+      "effects": {
+        "splash": 0.8
+      },
+      "bonuses": null
+    },
+    {
+      "id": "bulwark",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Bulwark",
+      "description": "Shield an ally from 12 damage.",
+      "requires": [
+        "sweeping-strike"
+      ],
+      "tree_order": 3,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "shield": 12
+      },
+      "bonuses": null
+    },
+    {
+      "id": "lunge",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Lunge",
+      "description": "Thrust two tiles in a line and expose the foe.",
+      "requires": [
+        "shield-bash"
+      ],
+      "tree_order": 4,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 1,
+      "range": 2,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": "line",
+      "power": 1.15,
+      "effects": {
+        "expose": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "ground-slam",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Ground Slam",
+      "description": "Shake the ground: hits all 8 tiles around the foe and slows.",
+      "requires": [
+        "sweeping-strike"
+      ],
+      "tree_order": 6,
+      "ap_cost": 5,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 1,
+      "min_range": null,
+      "height": 1,
+      "requires_los": null,
+      "shape": "circle",
+      "power": 1.1,
+      "effects": {
+        "radius": 1,
+        "splash": 0.7,
+        "slow": 1
+      },
+      "bonuses": null
+    },
+    {
+      "id": "rallying-guard",
+      "archetype": "vanguard",
+      "kind": "active",
+      "name": "Rallying Guard",
+      "description": "Shield an ally up to two tiles away.",
+      "requires": [
+        "bulwark"
+      ],
+      "tree_order": 5,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 2,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "shield": 8
+      },
+      "bonuses": null
+    },
+    {
+      "id": "piercing-arrow",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Piercing Arrow",
+      "description": "A straight line that pierces armor.",
+      "requires": [],
+      "tree_order": 0,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 1,
+      "range": 4,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": "line",
+      "power": 1.2,
+      "effects": {
+        "pierce": 0.5,
+        "splash": 0.6
+      },
+      "bonuses": null
+    },
+    {
+      "id": "pinning-shot",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Pinning Shot",
+      "description": "A shot that slows movement.",
+      "requires": [
+        "keen-eye"
+      ],
+      "tree_order": 2,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.8,
+      "effects": {
+        "slow": 1
+      },
+      "bonuses": null
+    },
+    {
+      "id": "venom-shot",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Venom Shot",
+      "description": "Poison a foe for two turns.",
+      "requires": [
+        "pinning-shot"
+      ],
+      "tree_order": 3,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.9,
+      "effects": {
+        "poison": 2
+      },
+      "bonuses": null
+    },
+    {
+      "id": "hunters-mark",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Hunter's Mark",
+      "description": "A long, cheap shot that exposes the foe.",
+      "requires": [
+        "piercing-arrow"
+      ],
+      "tree_order": 4,
+      "ap_cost": 2,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 5,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.6,
+      "effects": {
+        "expose": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "volley",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Volley",
+      "description": "Arrows arc over cover onto the target and all 8 tiles around it (2–4 tiles away).",
+      "requires": [
+        "venom-shot"
+      ],
+      "tree_order": 6,
+      "ap_cost": 5,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 4,
+      "min_range": 2,
+      "height": 2,
+      "requires_los": false,
+      "shape": "circle",
+      "power": 0.9,
+      "effects": {
+        "radius": 1,
+        "splash": 0.6
+      },
+      "bonuses": null
+    },
+    {
+      "id": "crippling-arrow",
+      "archetype": "ranger",
+      "kind": "active",
+      "name": "Crippling Arrow",
+      "description": "Slow and expose a distant foe.",
+      "requires": [
+        "pinning-shot"
+      ],
+      "tree_order": 5,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 4,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 0.8,
+      "effects": {
+        "slow": 1,
+        "expose": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "fireball",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Fireball",
+      "description": "A fiery cross that burns nearby foes.",
+      "requires": [],
+      "tree_order": 0,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 1.5,
+      "effects": {
+        "magic": true,
+        "burn": 2,
+        "splash": 0.6
+      },
+      "bonuses": null
+    },
+    {
+      "id": "arcane-burst",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Arcane Burst",
+      "description": "A cross blast that exposes foes.",
+      "requires": [
+        "deep-focus"
+      ],
+      "tree_order": 2,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 1.1,
+      "effects": {
+        "magic": true,
+        "splash": 0.7,
+        "expose": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "chain-lightning",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Chain Lightning",
+      "description": "A stunning cross blast.",
+      "requires": [
+        "arcane-burst"
+      ],
+      "tree_order": 3,
+      "ap_cost": 5,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 3,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": null,
+      "power": 1.2,
+      "effects": {
+        "magic": true,
+        "splash": 0.7,
+        "stun": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "frost-lance",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Frost Lance",
+      "description": "A piercing line of ice that slows.",
+      "requires": [
+        "fireball"
+      ],
+      "tree_order": 4,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 1,
+      "range": 4,
+      "min_range": null,
+      "height": 3,
+      "requires_los": null,
+      "shape": "line",
+      "power": 1,
+      "effects": {
+        "magic": true,
+        "slow": 1
+      },
+      "bonuses": null
+    },
+    {
+      "id": "mana-shield",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Mana Shield",
+      "description": "Wrap yourself in a 10-point shield.",
+      "requires": [
+        "deep-focus"
+      ],
+      "tree_order": 5,
+      "ap_cost": 2,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 0,
+      "min_range": null,
+      "height": 0,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "shield": 10
+      },
+      "bonuses": null
+    },
+    {
+      "id": "meteor",
+      "archetype": "arcanist",
+      "kind": "active",
+      "name": "Meteor",
+      "description": "A burning crater over cover, 2–4 tiles away, hitting all 8 tiles around it. Costs every AP.",
+      "requires": [
+        "chain-lightning"
+      ],
+      "tree_order": 6,
+      "ap_cost": 6,
+      "max_casts_per_turn": null,
+      "cooldown": 4,
+      "range": 4,
+      "min_range": 2,
+      "height": 4,
+      "requires_los": false,
+      "shape": "circle",
+      "power": 1.7,
+      "effects": {
+        "magic": true,
+        "burn": 2,
+        "radius": 1,
+        "splash": 0.7
+      },
+      "bonuses": null
+    },
+    {
+      "id": "heal",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Heal",
+      "description": "Heal yourself or an ally; scales with MAG.",
+      "requires": [],
+      "tree_order": 0,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 1,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "heal": 18
+      },
+      "bonuses": null
+    },
+    {
+      "id": "healing-light",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Healing Light",
+      "description": "Heals allies in a cross.",
+      "requires": [
+        "devotion"
+      ],
+      "tree_order": 2,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "heal": 12,
+        "healSplash": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "haste",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Haste",
+      "description": "Speed an ally for two turns.",
+      "requires": [
+        "healing-light"
+      ],
+      "tree_order": 3,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 2,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "haste": 2
+      },
+      "bonuses": null
+    },
+    {
+      "id": "smite",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Smite",
+      "description": "Holy light that stuns a foe.",
+      "requires": [
+        "heal"
+      ],
+      "tree_order": 4,
+      "ap_cost": 3,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": 1.05,
+      "effects": {
+        "magic": true,
+        "stun": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "purify",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Purify",
+      "description": "Cure poison, burn and slow, and heal a little.",
+      "requires": [
+        "devotion"
+      ],
+      "tree_order": 5,
+      "ap_cost": 2,
+      "max_casts_per_turn": null,
+      "cooldown": 2,
+      "range": 3,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "heal": 6,
+        "cleanse": true
+      },
+      "bonuses": null
+    },
+    {
+      "id": "sanctuary",
+      "archetype": "cleric",
+      "kind": "active",
+      "name": "Sanctuary",
+      "description": "Shield an ally from 10 damage.",
+      "requires": [
+        "haste"
+      ],
+      "tree_order": 6,
+      "ap_cost": 4,
+      "max_casts_per_turn": null,
+      "cooldown": 3,
+      "range": 2,
+      "min_range": null,
+      "height": 2,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": {
+        "shield": 10
+      },
+      "bonuses": null
+    },
+    {
+      "id": "iron-vow",
+      "archetype": "vanguard",
+      "kind": "passive",
+      "name": "Iron Vow",
+      "description": "+2 defense.",
+      "requires": [
+        "shield-bash"
+      ],
+      "tree_order": 1,
+      "ap_cost": null,
+      "max_casts_per_turn": null,
+      "cooldown": null,
+      "range": null,
+      "min_range": null,
+      "height": null,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": null,
+      "bonuses": {
+        "defense": 2
+      }
+    },
+    {
+      "id": "keen-eye",
+      "archetype": "ranger",
+      "kind": "passive",
+      "name": "Keen Eye",
+      "description": "+2 attack.",
+      "requires": [
+        "piercing-arrow"
+      ],
+      "tree_order": 1,
+      "ap_cost": null,
+      "max_casts_per_turn": null,
+      "cooldown": null,
+      "range": null,
+      "min_range": null,
+      "height": null,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": null,
+      "bonuses": {
+        "attack": 2
+      }
+    },
+    {
+      "id": "deep-focus",
+      "archetype": "arcanist",
+      "kind": "passive",
+      "name": "Deep Focus",
+      "description": "+2 magic.",
+      "requires": [
+        "fireball"
+      ],
+      "tree_order": 1,
+      "ap_cost": null,
+      "max_casts_per_turn": null,
+      "cooldown": null,
+      "range": null,
+      "min_range": null,
+      "height": null,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": null,
+      "bonuses": {
+        "magic": 2
+      }
+    },
+    {
+      "id": "devotion",
+      "archetype": "cleric",
+      "kind": "passive",
+      "name": "Devotion",
+      "description": "+2 magic.",
+      "requires": [
+        "heal"
+      ],
+      "tree_order": 1,
+      "ap_cost": null,
+      "max_casts_per_turn": null,
+      "cooldown": null,
+      "range": null,
+      "min_range": null,
+      "height": null,
+      "requires_los": null,
+      "shape": null,
+      "power": null,
+      "effects": null,
+      "bonuses": {
+        "magic": 2
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "Potion",
+      "category": "Consumables",
+      "rarity": "common",
+      "description": "Restores 24 HP. Use only when wounded.",
+      "icon": "potion",
+      "gear_group": null,
+      "slot": null,
+      "price": 15,
+      "sell": 5,
+      "stats": null,
+      "use": {
+        "ap": 2,
+        "heal": 24
+      },
+      "permanent": null
+    },
+    {
+      "id": "Ether",
+      "category": "Consumables",
+      "rarity": "uncommon",
+      "description": "Restores 2 AP in battle, once per turn.",
+      "icon": "ether",
+      "gear_group": null,
+      "slot": null,
+      "price": 25,
+      "sell": 8,
+      "stats": null,
+      "use": {
+        "ap": 0,
+        "restoreAp": 2,
+        "perTurn": 1
+      },
+      "permanent": null
+    },
+    {
+      "id": "Antidote",
+      "category": "Consumables",
+      "rarity": "common",
+      "description": "Cures poison, burn and slow in battle.",
+      "icon": "antidote",
+      "gear_group": null,
+      "slot": null,
+      "price": 12,
+      "sell": 4,
+      "stats": null,
+      "use": {
+        "ap": 1,
+        "cleanse": true
+      },
+      "permanent": null
+    },
+    {
+      "id": "Scroll of Focus",
+      "category": "Special",
+      "rarity": "epic",
+      "description": "Read outside battle: permanently +1 maximum AP (once per hero).",
+      "icon": "scroll",
+      "gear_group": null,
+      "slot": null,
+      "price": 600,
+      "sell": 150,
+      "stats": null,
+      "use": null,
+      "permanent": {
+        "ap": 1
+      }
+    },
+    {
+      "id": "Scroll of Stride",
+      "category": "Special",
+      "rarity": "epic",
+      "description": "Read outside battle: permanently +1 maximum MP (once per hero).",
+      "icon": "scroll",
+      "gear_group": null,
+      "slot": null,
+      "price": 600,
+      "sell": 150,
+      "stats": null,
+      "use": null,
+      "permanent": {
+        "mp": 1
+      }
+    },
+    {
+      "id": "Ash Shard",
+      "category": "Materials",
+      "rarity": "uncommon",
+      "description": "A warm shard from the Ashen Ridge. Alchemists buy it.",
+      "icon": "shard",
+      "gear_group": null,
+      "slot": null,
+      "price": null,
+      "sell": 6,
+      "stats": null,
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Hound Pelt",
+      "category": "Materials",
+      "rarity": "common",
+      "description": "A rough pelt from a shadow hound.",
+      "icon": "pelt",
+      "gear_group": null,
+      "slot": null,
+      "price": null,
+      "sell": 4,
+      "stats": null,
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Mist Herb",
+      "category": "Materials",
+      "rarity": "common",
+      "description": "A pale herb that grows in the Mistfell fog.",
+      "icon": "herb",
+      "gear_group": null,
+      "slot": null,
+      "price": null,
+      "sell": 3,
+      "stats": null,
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Training Blade",
+      "category": "Weapons",
+      "rarity": "common",
+      "description": "A balanced starter blade.",
+      "icon": "blade",
+      "gear_group": "weapons",
+      "slot": "weapon",
+      "price": 0,
+      "sell": null,
+      "stats": {
+        "attack": 0
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Highland Edge",
+      "category": "Weapons",
+      "rarity": "rare",
+      "description": "A keen highland steel blade.",
+      "icon": "blade",
+      "gear_group": "weapons",
+      "slot": "weapon",
+      "price": 45,
+      "sell": null,
+      "stats": {
+        "attack": 4
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Runed Staff",
+      "category": "Weapons",
+      "rarity": "rare",
+      "description": "A staff etched to steady arcane energy.",
+      "icon": "staff",
+      "gear_group": "weapons",
+      "slot": "weapon",
+      "price": 55,
+      "sell": null,
+      "stats": {
+        "magic": 5
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Wool Coat",
+      "category": "Armor",
+      "rarity": "common",
+      "description": "Warm travel clothes with light protection.",
+      "icon": "armor",
+      "gear_group": "armor",
+      "slot": "armor",
+      "price": 0,
+      "sell": null,
+      "stats": {
+        "defense": 0
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Ranger Leathers",
+      "category": "Armor",
+      "rarity": "uncommon",
+      "description": "Supple leather armor for a swift scout.",
+      "icon": "armor",
+      "gear_group": "armor",
+      "slot": "armor",
+      "price": 40,
+      "sell": null,
+      "stats": {
+        "defense": 3,
+        "resist": {
+          "poison": 10
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Iron Kilt",
+      "category": "Armor",
+      "rarity": "rare",
+      "description": "Heavy plates stitched for the front line.",
+      "icon": "armor",
+      "gear_group": "armor",
+      "slot": "armor",
+      "price": 55,
+      "sell": null,
+      "stats": {
+        "defense": 5,
+        "resist": {
+          "fire": 10
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Scout Helm",
+      "category": "Armor",
+      "rarity": "common",
+      "description": "A practical iron cap.",
+      "icon": "helm",
+      "gear_group": "armor",
+      "slot": "helm",
+      "price": 20,
+      "sell": null,
+      "stats": {
+        "defense": 1
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Travel Belt",
+      "category": "Armor",
+      "rarity": "common",
+      "description": "Sturdy gear for long journeys.",
+      "icon": "belt",
+      "gear_group": "armor",
+      "slot": "belt",
+      "price": 20,
+      "sell": null,
+      "stats": {
+        "hp": 6
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Leather Gloves",
+      "category": "Armor",
+      "rarity": "common",
+      "description": "A steady grip for any weapon.",
+      "icon": "gloves",
+      "gear_group": "armor",
+      "slot": "gloves",
+      "price": 20,
+      "sell": null,
+      "stats": {
+        "attack": 1
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Trail Boots",
+      "category": "Armor",
+      "rarity": "uncommon",
+      "description": "Light boots for a quicker stride.",
+      "icon": "boots",
+      "gear_group": "armor",
+      "slot": "boots",
+      "price": 25,
+      "sell": null,
+      "stats": {
+        "speed": 2
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Swiftstride Boots",
+      "category": "Armor",
+      "rarity": "rare",
+      "description": "Enchanted boots: +1 MP every turn.",
+      "icon": "boots",
+      "gear_group": "armor",
+      "slot": "boots",
+      "price": 180,
+      "sell": null,
+      "stats": {
+        "mp": 1,
+        "speed": 1
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Oak Shield",
+      "category": "Armor",
+      "rarity": "uncommon",
+      "description": "A reliable shield of oak and iron.",
+      "icon": "shield",
+      "gear_group": "armor",
+      "slot": "offhand",
+      "price": 30,
+      "sell": null,
+      "stats": {
+        "defense": 2,
+        "resist": {
+          "fire": 5,
+          "arcane": 5
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Focus Ring",
+      "category": "Accessories",
+      "rarity": "rare",
+      "description": "A ring that sharpens tactical focus: +1 AP every turn.",
+      "icon": "ring",
+      "gear_group": "armor",
+      "slot": "ring",
+      "price": 140,
+      "sell": null,
+      "stats": {
+        "ap": 1
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Iron Band",
+      "category": "Accessories",
+      "rarity": "common",
+      "description": "A plain iron ring worn by the watch.",
+      "icon": "ring",
+      "gear_group": "armor",
+      "slot": "ring",
+      "price": 18,
+      "sell": null,
+      "stats": {
+        "defense": 1,
+        "resist": {
+          "poison": 5
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Tactician Signet",
+      "category": "Accessories",
+      "rarity": "epic",
+      "description": "The seal of a highland tactician.",
+      "icon": "ring",
+      "gear_group": "armor",
+      "slot": "ring",
+      "price": 260,
+      "sell": null,
+      "stats": {
+        "ap": 1,
+        "speed": 2
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Amber Amulet",
+      "category": "Accessories",
+      "rarity": "uncommon",
+      "description": "Amber that hums with stored magic.",
+      "icon": "amulet",
+      "gear_group": "armor",
+      "slot": "amulet",
+      "price": 28,
+      "sell": null,
+      "stats": {
+        "magic": 2,
+        "resist": {
+          "arcane": 10
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Wayfarer Charm",
+      "category": "Accessories",
+      "rarity": "rare",
+      "description": "A charm that quickens every stride: +1 MP every turn.",
+      "icon": "amulet",
+      "gear_group": "armor",
+      "slot": "amulet",
+      "price": 160,
+      "sell": null,
+      "stats": {
+        "mp": 1
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Wool Cloak",
+      "category": "Armor",
+      "rarity": "common",
+      "description": "A warm cloak against the highland wind.",
+      "icon": "cloak",
+      "gear_group": "armor",
+      "slot": "cloak",
+      "price": 18,
+      "sell": null,
+      "stats": {
+        "defense": 1,
+        "resist": {
+          "fire": 10
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Shadow Cape",
+      "category": "Armor",
+      "rarity": "rare",
+      "description": "A dark cape that moves like smoke.",
+      "icon": "cloak",
+      "gear_group": "armor",
+      "slot": "cloak",
+      "price": 45,
+      "sell": null,
+      "stats": {
+        "speed": 3,
+        "resist": {
+          "poison": 15
+        }
+      },
+      "use": null,
+      "permanent": null
+    },
+    {
+      "id": "Tempest Mantle",
+      "category": "Armor",
+      "rarity": "epic",
+      "description": "A storm-woven mantle: +1 AP every turn.",
+      "icon": "cloak",
+      "gear_group": "armor",
+      "slot": "cloak",
+      "price": 240,
+      "sell": null,
+      "stats": {
+        "ap": 1,
+        "defense": 1,
+        "resist": {
+          "arcane": 15
+        }
+      },
+      "use": null,
+      "permanent": null
+    }
+  ],
+  "shop_inventories": [
+    {
+      "vendor": "weapon",
+      "item": "Highland Edge",
+      "position": 0
+    },
+    {
+      "vendor": "weapon",
+      "item": "Runed Staff",
+      "position": 1
+    },
+    {
+      "vendor": "armor",
+      "item": "Ranger Leathers",
+      "position": 0
+    },
+    {
+      "vendor": "armor",
+      "item": "Iron Kilt",
+      "position": 1
+    },
+    {
+      "vendor": "armor",
+      "item": "Scout Helm",
+      "position": 2
+    },
+    {
+      "vendor": "armor",
+      "item": "Travel Belt",
+      "position": 3
+    },
+    {
+      "vendor": "armor",
+      "item": "Leather Gloves",
+      "position": 4
+    },
+    {
+      "vendor": "armor",
+      "item": "Trail Boots",
+      "position": 5
+    },
+    {
+      "vendor": "armor",
+      "item": "Oak Shield",
+      "position": 6
+    },
+    {
+      "vendor": "armor",
+      "item": "Wool Cloak",
+      "position": 7
+    },
+    {
+      "vendor": "armor",
+      "item": "Shadow Cape",
+      "position": 8
+    },
+    {
+      "vendor": "armor",
+      "item": "Amber Amulet",
+      "position": 9
+    },
+    {
+      "vendor": "armor",
+      "item": "Iron Band",
+      "position": 10
+    },
+    {
+      "vendor": "armor",
+      "item": "Focus Ring",
+      "position": 11
+    },
+    {
+      "vendor": "armor",
+      "item": "Swiftstride Boots",
+      "position": 12
+    },
+    {
+      "vendor": "armor",
+      "item": "Tempest Mantle",
+      "position": 13
+    },
+    {
+      "vendor": "consumable",
+      "item": "Potion",
+      "position": 0
+    },
+    {
+      "vendor": "consumable",
+      "item": "Ether",
+      "position": 1
+    },
+    {
+      "vendor": "consumable",
+      "item": "Antidote",
+      "position": 2
+    },
+    {
+      "vendor": "consumable",
+      "item": "Scroll of Focus",
+      "position": 3
+    },
+    {
+      "vendor": "consumable",
+      "item": "Scroll of Stride",
+      "position": 4
+    }
+  ],
+  "maps": [
+    {
+      "id": "hearthvale",
+      "name": "Hearthvale",
+      "subtitle": "A market town beneath the watchtower",
+      "cols": 31,
+      "rows": 23,
+      "exits": [
+        "mistfell",
+        "sunlit-meadow"
+      ],
+      "return_to": null,
+      "unlock": null,
+      "map_x": 0.12,
+      "map_y": 0.64,
+      "encounters": [],
+      "other_encounters": null,
+      "sort_order": 0
+    },
+    {
+      "id": "mistfell",
+      "name": "Mistfell Pass",
+      "subtitle": "A fogbound trail watched by Ash scouts",
+      "cols": 21,
+      "rows": 17,
+      "exits": [
+        "ashen-ridge"
+      ],
+      "return_to": "hearthvale",
+      "unlock": null,
+      "map_x": 0.36,
+      "map_y": 0.39,
+      "encounters": [
+        {
+          "id": "mistfell",
+          "level": 3
+        },
+        {
+          "id": "mistfell-hounds",
+          "level": 2
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "mistfell-hounds"
+        }
+      ],
+      "sort_order": 1
+    },
+    {
+      "id": "ashen-ridge",
+      "name": "Ashen Ridge",
+      "subtitle": "The patrol stronghold — break their hold",
+      "cols": 21,
+      "rows": 17,
+      "exits": [
+        "highland-citadel"
+      ],
+      "return_to": "mistfell",
+      "unlock": {
+        "cleared": "mistfell",
+        "message": "Defeat the Mistfell patrol to open the ridge road."
+      },
+      "map_x": 0.6,
+      "map_y": 0.55,
+      "encounters": [
+        {
+          "id": "ashen-ridge",
+          "level": 5
+        },
+        {
+          "id": "ridge-adepts",
+          "level": 4
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "ridge-adepts"
+        }
+      ],
+      "sort_order": 2
+    },
+    {
+      "id": "highland-citadel",
+      "name": "Highland Citadel",
+      "subtitle": "The Ash warlord's arena atop the highland crown",
+      "cols": 25,
+      "rows": 19,
+      "exits": [],
+      "return_to": "ashen-ridge",
+      "unlock": {
+        "cleared": "ashen-ridge",
+        "message": "Break the Ashen Vanguard to open the citadel road."
+      },
+      "map_x": 0.86,
+      "map_y": 0.3,
+      "encounters": [
+        {
+          "id": "highland-citadel",
+          "level": 10
+        },
+        {
+          "id": "citadel-wardens",
+          "level": 9
+        },
+        {
+          "id": "citadel-adepts",
+          "level": 9
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "citadel-wardens"
+        },
+        {
+          "id": "citadel-adepts"
+        }
+      ],
+      "sort_order": 3
+    },
+    {
+      "id": "sunlit-meadow",
+      "name": "Sunlit Meadow",
+      "subtitle": "Golden outskirts where raiders prowl the fields",
+      "cols": 25,
+      "rows": 19,
+      "exits": [
+        "whispering-woods"
+      ],
+      "return_to": "hearthvale",
+      "unlock": null,
+      "map_x": 0.32,
+      "map_y": 0.8,
+      "encounters": [
+        {
+          "id": "sunlit-meadow",
+          "level": 4
+        },
+        {
+          "id": "meadow-hounds",
+          "level": 3
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "meadow-hounds"
+        }
+      ],
+      "sort_order": 4
+    },
+    {
+      "id": "whispering-woods",
+      "name": "Whispering Woods",
+      "subtitle": "An old forest where lights drift between the trunks",
+      "cols": 25,
+      "rows": 19,
+      "exits": [
+        "sunken-ruins"
+      ],
+      "return_to": "sunlit-meadow",
+      "unlock": null,
+      "map_x": 0.56,
+      "map_y": 0.84,
+      "encounters": [
+        {
+          "id": "whispering-woods",
+          "level": 6
+        },
+        {
+          "id": "woods-wisps",
+          "level": 5
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "woods-wisps"
+        }
+      ],
+      "sort_order": 5
+    },
+    {
+      "id": "sunken-ruins",
+      "name": "Sunken Ruins",
+      "subtitle": "Flooded catacombs beneath a forgotten keep",
+      "cols": 25,
+      "rows": 19,
+      "exits": [],
+      "return_to": "whispering-woods",
+      "unlock": {
+        "cleared": "whispering-woods",
+        "message": "Drive off the Thornwood Stalkers to find the ruins stair."
+      },
+      "map_x": 0.82,
+      "map_y": 0.7,
+      "encounters": [
+        {
+          "id": "sunken-ruins",
+          "level": 8
+        },
+        {
+          "id": "ruins-crypt",
+          "level": 7
+        }
+      ],
+      "other_encounters": [
+        {
+          "id": "ruins-crypt"
+        }
+      ],
+      "sort_order": 6
+    }
+  ],
+  "battle_arenas": [
+    {
+      "zone_id": "hearthvale",
+      "scene": "hearthvale-arena"
+    },
+    {
+      "zone_id": "mistfell",
+      "scene": "mistfell-arena"
+    },
+    {
+      "zone_id": "ashen-ridge",
+      "scene": "ashen-ridge-arena"
+    },
+    {
+      "zone_id": "highland-citadel",
+      "scene": "highland-citadel-arena"
+    },
+    {
+      "zone_id": "sunlit-meadow",
+      "scene": "sunlit-meadow-arena"
+    },
+    {
+      "zone_id": "whispering-woods",
+      "scene": "whispering-woods-arena"
+    },
+    {
+      "zone_id": "sunken-ruins",
+      "scene": "sunken-ruins-arena"
+    }
+  ]
+}

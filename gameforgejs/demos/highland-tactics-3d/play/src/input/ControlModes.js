@@ -1,3 +1,4 @@
+import { TurnOrders } from '../data/BattleRules.js';
 export const ControlModes = Object.freeze(['PC', 'Console', 'Mobile', 'Tablet', 'Personalizado']);
 
 /**
@@ -7,8 +8,11 @@ export const ControlModes = Object.freeze(['PC', 'Console', 'Mobile', 'Tablet', 
  */
 export function ControlSettings(mode = 'PC', custom = {}) {
     if (!ControlModes.includes(mode)) throw new RangeError(`Unknown control mode: ${mode}`);
+    // Offline battles may use either turn order; Online and LAN always use initiative.
+    const turnOrder = TurnOrders.includes(custom?.turnOrder) ? custom.turnOrder : 'ct';
     if (mode === 'Personalizado') return {
         mode,
+        turnOrder,
         autoRadial: Boolean(custom.autoRadial),
         smartTarget: custom.smartTarget !== false,
         dock: custom.dock !== false,
@@ -16,6 +20,7 @@ export function ControlSettings(mode = 'PC', custom = {}) {
     };
     return {
         mode,
+        turnOrder,
         autoRadial: mode === 'Console' || mode === 'Mobile',
         smartTarget: true,
         dock: mode === 'PC' || mode === 'Tablet',

@@ -4,7 +4,7 @@
  * (`exits`, first one is `portalTo`), the patrols a save may have cleared, road locks and
  * where each region sits on the world map.
  */
-const ZONES = Object.freeze({
+export const Zones = {
     hearthvale: {
         id: 'hearthvale',
         name: 'Hearthvale',
@@ -90,7 +90,33 @@ const ZONES = Object.freeze({
         unlock: { cleared: 'whispering-woods', message: 'Drive off the Thornwood Stalkers to find the ruins stair.' },
         map: { x: 0.82, y: 0.7 },
     },
-});
+};
+const ZONES = Zones;
+
+/**
+ * The battle arena scene each zone fights in (the `battle_arenas` table): its canonical
+ * `<zone>-arena` scene. The shared `battlefield` scene stays as the fallback.
+ */
+export const BattleArenas = Object.fromEntries(Object.keys(Zones).map(id => [id, `${id}-arena`]));
+
+/** The arena scene for battles started in a zone. */
+export function ArenaScene(zoneId) {
+    return BattleArenas[zoneId] ?? 'battlefield';
+}
+
+/** Whether a scene is a battle arena: the shared battlefield or a scene whose settings name its zone (`settings.arena`). */
+export function IsArenaScene(sceneId, document) {
+    return sceneId === 'battlefield' || Boolean(document?.settings?.arena);
+}
+
+/**
+ * The arena scene a zone's battles load, among the loaded scene documents (`{ id: document }`):
+ * its `ArenaScene`, or the shared battlefield when that scene is not available.
+ */
+export function LoadedArena(zoneId, scenes) {
+    const arena = ArenaScene(zoneId);
+    return scenes?.[arena] && IsArenaScene(arena, scenes[arena]) ? arena : 'battlefield';
+}
 
 /**
  * Why the road into `zoneId` is still closed, or null when it is open.

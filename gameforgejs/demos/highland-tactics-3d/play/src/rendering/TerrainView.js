@@ -1,16 +1,46 @@
 import { GameObject } from 'gameforgejs/2d';
 import { Vector3D } from 'gameforgejs/core';
-import { Geometry3D, Mesh, PrimitiveMesh, UnlitMaterial } from 'gameforgejs/3d';
+import { Geometry3D, InstancedMesh, Mesh, PrimitiveMesh, Transform3D, UnlitMaterial } from 'gameforgejs/3d';
 import { BattleRules, Facings, GetAbilityProfile, MapScale } from '../data/BattleRules.js';
 import { ActiveSkills } from '../data/ClassSkills.js';
 const highlight = PrimitiveMesh.Plane(MapScale.tile * 0.92, MapScale.tile * 0.92);
+/** Unit hit box: half its footprint and its height above the tile top (world units). */
+export const UnitHitBox = Object.freeze({ half: 0.34, height: 1.25 });
+/** Tile columns reach down to here (below the lowest terrace), so their side walls are clickable. */
+const ColumnFloor = -2;
+
+/**
+ * Distance along a ray to an axis-aligned box (slab test), or null when it misses. A ray that
+ * starts inside the box hits at 0.
+ */
+export function RayBox(ray, min, max) {
+    let near = -Infinity, far = Infinity;
+    for (const axis of ['x', 'y', 'z']) {
+        const origin = ray.origin[axis], direction = ray.direction[axis];
+        if (Math.abs(direction) < 1e-9) {
+            if (origin < min[axis] || origin > max[axis]) return null;
+            continue;
+        }
+        let t1 = (min[axis] - origin) / direction, t2 = (max[axis] - origin) / direction;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        near = Math.max(near, t1);
+        far = Math.min(far, t2);
+        if (near > far) return null;
+    }
+    return far < 0 ? null : Math.max(near, 0);
+}
+
 const facingArrow = new Geometry3D({
     positions: [-0.2, 0, 0.11, 0.2, 0, 0.11, 0, 0, -0.25],
     normals: [0, 1, 0, 0, 1, 0, 0, 1, 0],
     uvs: [0, 0, 1, 0, 0.5, 1], indices: [0, 1, 2],
 });
 
-/** Tactical overlays on terrain authored in the active .gfscene.json. */
+/**
+ * Tactical overlays on terrain authored in the active .gfscene.json. Each tile has an overlay
+ * state (`visible`, `material.albedoColor`, `transform`); the visible ones are drawn together
+ * as one InstancedMesh (one draw call for the whole grid).
+ */
 export class TerrainView extends GameObject {
     constructor(scene, grid) {
         super();
@@ -25,12 +55,30 @@ export class TerrainView extends GameObject {
                 if (!tile)
                     continue;
                 const p = this.World(tile);
-                const overlay = new Mesh({ geometry: highlight, material: new UnlitMaterial({ color: [0.1, 0.7, 1, 0.4], transparent: true }), castShadow: false });
-                overlay.transform.SetPosition(p.x, p.y + 0.01, p.z);
-                scene.Add(overlay);
-                this.meshes.push(overlay);
+                const transform = new Transform3D({ position: [p.x, p.y + 0.01, p.z] });
+                const overlay = { visible: false, material: { albedoColor: [0.1, 0.7, 1, 0.4] }, transform, matrix: transform.GetMatrix() };
                 this.tiles.push({ tile, overlay });
             }
+        this.overlays = new InstancedMesh({
+            name: 'Tile overlays', geometry: highlight, castShadow: false, capacity: Math.max(1, this.tiles.length),
+            // White: each overlay's colour is its instance tint.
+            material: new UnlitMaterial({ color: [1, 1, 1, 1], transparent: true }),
+        });
+        scene.Add(this.overlays);
+        this.meshes.push(this.overlays);
+    }
+    /** Copies the visible overlays into the instanced mesh. */
+    SyncOverlays() {
+        const mesh = this.overlays;
+        let count = 0;
+        for (const { overlay } of this.tiles) {
+            if (!overlay.visible) continue;
+            mesh.matrices.set(overlay.matrix, count * 16);
+            mesh.colors.set(overlay.material.albedoColor, count * 4);
+            count++;
+        }
+        mesh.count = count;
+        mesh.MarkUpdated();
     }
     World(tile) { return new Vector3D((tile.col - (this.grid.cols - 1) / 2) * MapScale.tile, MapScale.base + tile.h * MapScale.elevation, (tile.row - (this.grid.rows - 1) / 2) * MapScale.tile); }
     /**
@@ -66,6 +114,10 @@ export class TerrainView extends GameObject {
         for (const entry of this.tiles) {
             const { tile, overlay } = entry;
             overlay.visible = false;
+            if (turn.phase === 'placement' && turn.placement?.some(point => point.col === tile.col && point.row === tile.row)) {
+                overlay.visible = true;
+                overlay.material.albedoColor = [0.15, 0.45, 1, 0.55];
+            }
             if (turn.phase === 'move' && turn.area.get(this.grid.Key(tile))?.path.length) {
                 overlay.visible = true;
                 overlay.material.albedoColor = [0.1, 0.65, 1, 0.45];
@@ -107,6 +159,7 @@ export class TerrainView extends GameObject {
                 }
             }
         }
+        this.SyncOverlays();
         this.ShowFacing(turn);
     }
     FacingPositions(turn) {
@@ -150,7 +203,46 @@ export class TerrainView extends GameObject {
         }).filter(candidate => candidate.distance <= 14).sort((a, b) => a.distance - b.distance);
         return candidates[0]?.index ?? -1;
     }
+    /** The tile under a screen point (its top or a visible side wall), or null. */
     Pick(point, camera, screen) {
+        return this.PickAt(point, camera, screen)?.tile ?? null;
+    }
+
+    /**
+     * What a screen point hits first along the camera ray: a unit in `pawns` (its body, not just
+     * its feet) or a tile column (top or side wall). Returns `{ tile, pawn, distance }`, where a
+     * unit hit gives the unit's tile, or null. This is what clicks and hovers use, so a click on a
+     * tall unit or on the face of a raised terrace lands on what the player sees there.
+     * @param {{x:number,y:number}} point Logical screen point.
+     * @param {Object[]} [pawns] Units that can be clicked (alive, visible).
+     */
+    PickAt(point, camera, screen, pawns = []) {
+        const ray = camera.ScreenRay?.(point.x, point.y, screen.Width, screen.Height);
+        if (!ray) {
+            const tile = this.PickTop(point, camera, screen);
+            const pawn = tile ? pawns.find(unit => unit.stats.col === tile.col && unit.stats.row === tile.row) ?? null : null;
+            return tile ? { tile, pawn, distance: 0 } : null;
+        }
+        let best = null;
+        const half = MapScale.tile / 2;
+        for (const { tile } of this.tiles) {
+            const top = this.World(tile);
+            const distance = RayBox(ray, { x: top.x - half, y: ColumnFloor, z: top.z - half }, { x: top.x + half, y: top.y, z: top.z + half });
+            if (distance !== null && (!best || distance < best.distance)) best = { tile, pawn: null, distance };
+        }
+        for (const pawn of pawns) {
+            const tile = this.grid.Get(pawn.stats.col, pawn.stats.row);
+            if (!tile) continue;
+            const foot = this.World(tile), { half: r, height } = UnitHitBox;
+            const distance = RayBox(ray, { x: foot.x - r, y: foot.y, z: foot.z - r }, { x: foot.x + r, y: foot.y + height, z: foot.z + r });
+            // Ties go to the unit: standing on its tile, it is in front of that tile's top.
+            if (distance !== null && (!best || distance <= best.distance + 1e-6)) best = { tile, pawn, distance };
+        }
+        return best;
+    }
+
+    /** Top-face pick by projected corners (for cameras without `ScreenRay`). */
+    PickTop(point, camera, screen) {
         const candidates = [];
         for (const { tile } of this.tiles) {
             const world = this.World(tile), half = (MapScale.tile - 0.045) / 2;

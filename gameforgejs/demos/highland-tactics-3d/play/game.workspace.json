@@ -72,6 +72,62 @@
       "format": "gameforgejs.scene",
       "path": "scenes/battlefield.gfscene.json",
       "resourceName": "battlefield"
+    },
+    {
+      "dimension": "3d",
+      "id": "hearthvale-arena",
+      "label": "Hearthvale square",
+      "format": "gameforgejs.scene",
+      "path": "scenes/hearthvale-arena.gfscene.json",
+      "resourceName": "hearthvale-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "mistfell-arena",
+      "label": "Mistfell tarn",
+      "format": "gameforgejs.scene",
+      "path": "scenes/mistfell-arena.gfscene.json",
+      "resourceName": "mistfell-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "ashen-ridge-arena",
+      "label": "Ashen Ridge spine",
+      "format": "gameforgejs.scene",
+      "path": "scenes/ashen-ridge-arena.gfscene.json",
+      "resourceName": "ashen-ridge-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "highland-citadel-arena",
+      "label": "Citadel courtyard",
+      "format": "gameforgejs.scene",
+      "path": "scenes/highland-citadel-arena.gfscene.json",
+      "resourceName": "highland-citadel-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "sunlit-meadow-arena",
+      "label": "Sunlit Meadow brook",
+      "format": "gameforgejs.scene",
+      "path": "scenes/sunlit-meadow-arena.gfscene.json",
+      "resourceName": "sunlit-meadow-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "whispering-woods-arena",
+      "label": "Whispering glade",
+      "format": "gameforgejs.scene",
+      "path": "scenes/whispering-woods-arena.gfscene.json",
+      "resourceName": "whispering-woods-arena"
+    },
+    {
+      "dimension": "3d",
+      "id": "sunken-ruins-arena",
+      "label": "Sunken vault",
+      "format": "gameforgejs.scene",
+      "path": "scenes/sunken-ruins-arena.gfscene.json",
+      "resourceName": "sunken-ruins-arena"
     }
   ]
 }

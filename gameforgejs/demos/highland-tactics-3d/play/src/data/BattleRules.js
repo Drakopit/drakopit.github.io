@@ -5,9 +5,17 @@ export const Facings = Object.freeze([
     { name: 'SOUTH', col: 0, row: 1 }, { name: 'WEST', col: -1, row: 0 },
 ]);
 export const Commands = Object.freeze(['MOVE', 'ATTACK', 'SKILL', 'ITEM', 'WAIT / FACE']);
+/**
+ * How turns come round. `ct`: charge time fills by speed and the first unit to 100 acts (fast
+ * units may act twice before a slow one). `initiative`: rounds in which every unit acts once,
+ * fastest first (ties by id); Online and LAN battles use it, so every client agrees on the order.
+ */
+export const TurnOrders = Object.freeze(['ct', 'initiative']);
 /** Action and movement points every unit starts a turn with (gear and passives add to them). */
 export const TurnBudget = Object.freeze({ ap: 6, mp: 3, mpMobile: 4 });
 export const MapScale = Object.freeze({ tile: 1.15, base: 0.45, elevation: 0.55 });
+/** Map chunk edge in tiles: terrain batches and streaming work per chunk. */
+export const ChunkTiles = 16;
 
 export function GetAbilityProfile(attacker, ability) {
     return AbilityProfiles[ability] ?? AbilityProfiles[attacker.basicAbility] ?? AbilityProfiles.strike;
@@ -59,8 +67,18 @@ export class BattleRules {
     static HealAmount(attacker, profile) {
         return profile.heal + Math.floor((attacker.magic ?? 0) / 3);
     }
+    /**
+     * Whether `other` is caught in an ability's area around `target`: a line through it
+     * (`shape: 'line'`), the two tiles beside it (`'cone'`), every tile within `radius`
+     * (`'circle'`, Euclidean distance up to radius + 0.5: radius 1 is the 3x3 square), or by
+     * default the four tiles next to it.
+     */
     static InSplash(grid, attacker, target, other, profile) {
         const dc = other.col - target.col, dr = other.row - target.row;
+        if (profile.shape === 'circle') {
+            const radius = profile.radius ?? 1;
+            return (dc || dr) && dc * dc + dr * dr <= (radius + 0.5) ** 2;
+        }
         if (profile.shape === 'line') {
             const dx = Math.sign(target.col - attacker.col), dy = Math.sign(target.row - attacker.row);
             const distance = Math.abs(other.col - attacker.col) + Math.abs(other.row - attacker.row);
@@ -87,7 +105,9 @@ export class BattleRules {
         if ((!support && distance === 0) || !source || !target) return false;
         if (profile.shape === 'line' && attacker.col !== defender.col && attacker.row !== defender.row) return false;
         const height = Math.abs(source.h - target.h);
-        return distance <= profile.range && height <= profile.height
-            && !AbilityBlocked(attacker, ability) && (distance === 0 || grid.CanSee(attacker, defender));
+        // `minRange`: too close to aim (lobbed shots); `requiresLos: false`: arcs over cover.
+        return distance <= profile.range && distance >= (profile.minRange ?? 0) && height <= profile.height
+            && !AbilityBlocked(attacker, ability)
+            && (distance === 0 || profile.requiresLos === false || grid.CanSee(attacker, defender));
     }
 }

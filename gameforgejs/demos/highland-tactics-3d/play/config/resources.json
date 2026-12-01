@@ -36,12 +36,48 @@
       "path": "../scenes/battlefield.gfscene.json"
     },
     {
+      "name": "hearthvale-arena",
+      "path": "../scenes/hearthvale-arena.gfscene.json"
+    },
+    {
+      "name": "mistfell-arena",
+      "path": "../scenes/mistfell-arena.gfscene.json"
+    },
+    {
+      "name": "ashen-ridge-arena",
+      "path": "../scenes/ashen-ridge-arena.gfscene.json"
+    },
+    {
+      "name": "highland-citadel-arena",
+      "path": "../scenes/highland-citadel-arena.gfscene.json"
+    },
+    {
+      "name": "sunlit-meadow-arena",
+      "path": "../scenes/sunlit-meadow-arena.gfscene.json"
+    },
+    {
+      "name": "whispering-woods-arena",
+      "path": "../scenes/whispering-woods-arena.gfscene.json"
+    },
+    {
+      "name": "sunken-ruins-arena",
+      "path": "../scenes/sunken-ruins-arena.gfscene.json"
+    },
+    {
       "name": "prompts",
       "path": "./prompts.json"
     },
     {
       "name": "highland_tile_base",
       "path": "../prefabs/highland_tile_base.gfprefab.json"
+    },
+    {
+      "name": "highland_portal",
+      "path": "../prefabs/highland_portal.gfprefab.json"
+    },
+    {
+      "name": "game-data",
+      "path": "../data/snapshot.json"
     }
   ],
   "models": [

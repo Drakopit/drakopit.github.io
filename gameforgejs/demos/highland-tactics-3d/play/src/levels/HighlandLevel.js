@@ -1,14 +1,17 @@
 import { MathExt, SoundEffects, SceneDocument, GameViewport } from 'gameforgejs/core';
 import { GameObject } from 'gameforgejs/2d';
-import { Level3D, OrthographicCamera, HeightGrid, SceneManifest3D, SurfaceMaterial } from 'gameforgejs/3d';
+import { Level3D, OrthographicCamera, HeightGrid, SceneChunks, SceneManifest3D, SurfaceMaterial } from 'gameforgejs/3d';
 import { BattleFromScene } from '../data/BattleScene.js';
-import { BuildBattleUnits, HeroUnit } from '../data/BattleRoster.js';
-import { HighlandCampaign, EquipmentSlot, ItemInfo, Attributes, AttributePointsPerLevel } from '../data/HighlandCampaign.js';
+import { BuildBattleUnits, HeroUnit, PlacementTiles } from '../data/BattleRoster.js';
+import { HighlandCampaign, EquipmentSlot, ItemInfo, Attributes, AttributePointsPerLevel, VendorSpecialty } from '../data/HighlandCampaign.js';
 import { FindExplorePath as FindPath } from '../data/ExplorePathfinding.js';
-import { GetZone, RouteLock } from '../data/WorldMaps.js';
+import { GetZone, IsArenaScene, LoadedArena, RouteLock } from '../data/WorldMaps.js';
+import { ApplyGameData, GameDataSource, ResetGameDataSource } from '../data/GameData.js';
 import { TacticalPawn } from '../entities/TacticalPawn.js';
 import { HighlandEnvironment } from '../entities/HighlandEnvironment.js';
 import { TerrainView } from '../rendering/TerrainView.js';
+import { PortalGates } from '../rendering/PortalGates.js';
+import { ChunkTiles, MapScale } from '../data/BattleRules.js';
 import { TurnSystem } from '../components/TurnSystem.js';
 import { TacticalControls } from '../input/TacticalControls.js';
 import { TacticalHUD } from '../ui/TacticalHUD.js';
@@ -48,16 +51,25 @@ export class HighlandLevel extends Level3D {
         // Single-hero MMORPG mode: companions/party control stay in the code behind this flag
         // (config/game.config.json → gameplay.partyControlEnabled) for future party or mercenary support.
         this.partyControlEnabled = this.context.config?.gameplay?.partyControlEnabled === true;
+        // Skills, items, shops, maps and arenas come from data/snapshot.json offline, and from the
+        // server's tables once signed in (see SignIn).
+        if (!GameDataSource()) {
+            const snapshot = this.context.assets.jsons['game-data'];
+            if (!snapshot) throw new Error('Highland game data (data/snapshot.json) is missing from resources.json.');
+            ApplyGameData(snapshot, 'snapshot');
+        }
         const document = this.context.assets.jsons[this.sceneId];
         if (!document) throw new Error(`Highland scene "${this.sceneId}" is missing from resources.json.`);
         const prefabs = SceneDocument.LoadedPrefabs(this.context.assets);
         const sceneDocument = new SceneDocument(document, { prefabs });
         this.sceneDocument = sceneDocument;
-        this.isBattleScene = this.sceneId === 'battlefield';
-        this.battleData = BattleFromScene(this.context.assets.jsons.battlefield);
-        this.battleGrid = new HeightGrid(this.battleData.heights);
+        // Arena scenes (each zone's <zone>-arena, or the shared battlefield) are battles.
+        this.isBattleScene = IsArenaScene(this.sceneId, document);
         const zoneId = this.isBattleScene ? this.sceneParams.zoneId : this.sceneId;
-        if (!zoneId) throw new Error('The battlefield scene needs a zoneId and campaign in sceneParams.');
+        if (!zoneId) throw new Error(`The arena scene "${this.sceneId}" needs a zoneId and campaign in sceneParams.`);
+        this.arenaId = this.isBattleScene ? this.sceneId : LoadedArena(zoneId, this.context.assets.jsons);
+        this.battleData = BattleFromScene(this.context.assets.jsons[this.arenaId]);
+        this.battleGrid = new HeightGrid(this.battleData.heights);
         const zoneDocument = this.context.assets.jsons[zoneId];
         this.zone = GetZone(zoneId, zoneDocument);
         this.campaign = this.sceneParams.campaign
@@ -81,8 +93,14 @@ export class HighlandLevel extends Level3D {
         this.sceneContent = SceneManifest3D.Create(renderDocument.ToManifest3D(), {
             aspect: this.width / this.height,
             assets: this.context.assets,
+            // Terrain and structures are static: one instanced draw per material (model part) and 16x16-tile chunk.
+            batch: { layers: ['tiles', 'terrain-detail', 'structures'], chunkSize: ChunkTiles * MapScale.tile },
         });
         this.scene = this.sceneContent.scene;
+        // Exploration zones stream their 16x16-tile chunks around the camera (see UpdateCamera).
+        this.chunks = this.isBattleScene ? null : SceneChunks.FromContent(this.sceneContent);
+        // The zone's portal gates (highland_portal prefab instances) breathe in their route colour.
+        this.portalGates = this.isBattleScene ? null : new PortalGates(this.sceneContent, renderDocument);
         this.camera = new OrthographicCamera({
             position: sceneDocument.settings.camera.position,
             target: sceneDocument.settings.camera.target,
@@ -166,6 +184,10 @@ export class HighlandLevel extends Level3D {
             client = new MmoClient(url);
             await client.Connect();
             const reply = await client.Request(register ? 'register' : 'login', { username, password });
+            // The server's tables are the live game data (skills, items, shops, maps, arenas). A server
+            // without them (an older build) leaves the snapshot in place.
+            const data = await client.Request('data').catch(() => null);
+            if (data?.data) ApplyGameData(data.data, 'server');
             StartSession({ client, account: reply.account, token: reply.token, mode });
             try {
                 const memory = this.NetworkMemory();
@@ -195,6 +217,7 @@ export class HighlandLevel extends Level3D {
 
     SignOut() {
         EndSession();
+        ResetGameDataSource();
         this.signedIn = false;
         if (this.exploring === 'creation') this.turn.message = 'Signed out.';
         else this.LoadScene('hearthvale', { controlSettings: this.controlSettings });
@@ -437,6 +460,7 @@ export class HighlandLevel extends Level3D {
         this.hud.shopTab = 'buy';
         this.hud.shopPage = 0;
         this.hud.shopSelection = 0;
+        this.hud.merchantTab = this.hud.FirstMerchantTab?.(vendor.stats.specialty) ?? null;
         this.hud.panelPointer = null;
         this.hud.panel = this.hud.panel === 'shop' ? null : 'shop';
         this.turn.message = this.hud.panel ? `${vendor.stats.name}: ${vendor.stats.greeting}` : 'You leave the vendor.';
@@ -658,7 +682,7 @@ export class HighlandLevel extends Level3D {
             this.returnPosition = { zoneId: this.zone.id, col: this.player.stats.col, row: this.player.stats.row };
         }
         this.campaign.zoneId = this.zone.id;
-        this.LoadScene('battlefield', {
+        this.LoadScene(LoadedArena(this.zone.id, this.context.assets.jsons), {
             campaign: this.campaign.SaveData(),
             zoneId: this.zone.id,
             encounterId,
@@ -680,7 +704,10 @@ export class HighlandLevel extends Level3D {
         this.turn.enabled = true;
         this.turn.turnLimit = this.sceneParams.turnLimit === undefined ? 60 : this.sceneParams.turnLimit;
         this.turn.Reset();
-        this.turn.message = `${this.zone.name} patrol · defeat every Ash raider`;
+        this.turn.SetOrder(this.BattleTurnOrder());
+        // Battles open on the blue deployment tiles; Start Battle sets the turns going.
+        this.turn.StartPlacement(PlacementTiles(this.battleData, this.grid, units));
+        this.turn.message = `${this.zone.name} patrol · deploy on a blue tile, then START BATTLE`;
         this.exploring = 'battle';
         this.cameraViewTarget = 16;
         this.resultHandled = false;
@@ -688,15 +715,20 @@ export class HighlandLevel extends Level3D {
         this.sound.Play('warning');
     }
 
+    /** Online and LAN battles take turns by initiative (deterministic); offline follows the settings. */
+    BattleTurnOrder() {
+        return ActiveSession() ? 'initiative' : this.controlSettings?.turnOrder ?? 'ct';
+    }
+
     FinishBattle() {
         if (this.exploring !== 'battle' || this.resultHandled || !this.turn.result) return;
         if (this.remote) return this.FinishRemoteBattle();
         if (this.turn.result === 'VICTORY') {
-            const { levels } = this.lootResult ?? this.actions.Loot();
+            const { levels, experience, gold } = this.lootResult ?? this.actions.Loot();
             this.resultHandled = true;
             this.turn.message = levels
                 ? `VICTORY · Level ${this.campaign.hero.level}! +${levels * AttributePointsPerLevel} attribute points [C] · Return to ${this.zone.name}.`
-                : `VICTORY · +${this.encounterId === 'ashen-ridge' ? 90 : 60} XP · Return to ${this.zone.name}.`;
+                : `VICTORY · +${experience} XP · +${gold} gold · Return to ${this.zone.name}.`;
         }
         else {
             this.campaign.SyncHero(this.player.stats);
@@ -887,6 +919,22 @@ export class HighlandLevel extends Level3D {
         return this.SellItem('Potion');
     }
 
+    /** Buys back a recent sale from the vendor that trades it. */
+    BuyBack(item) {
+        if (!this.activeVendor || !this.CanInteractShopkeeper(this.activeVendor) || this.activeVendor.stats.specialty !== VendorSpecialty(item)) {
+            this.turn.message = 'Buy that back from the vendor you sold it to.';
+            return false;
+        }
+        const bought = this.campaign.BuyBack(item);
+        const price = bought ? null : this.campaign.buyback.find(entry => entry.item === item)?.price;
+        this.turn.message = bought ? `${item} bought back.` : price ? `Not enough gold (${price}G).` : `${item} is not in your buyback list.`;
+        if (bought) {
+            this.sound.Play('select');
+            this.remote?.Change('buyback', { item });
+        }
+        return bought;
+    }
+
     /** Sells one consumable or resource to the alchemist. */
     SellItem(item) {
         if (this.activeVendor?.stats.specialty !== 'consumable' || !this.CanInteractShopkeeper(this.activeVendor)) {
@@ -966,6 +1014,22 @@ export class HighlandLevel extends Level3D {
         this.camera.SetPosition(x + Math.cos(this.cameraAngle) * 20, 14, z + Math.sin(this.cameraAngle) * 20);
         const viewTarget = Math.max(this.cameraViewTarget, 15 * this.ui.Screen.Height / this.ui.Screen.Width);
         this.camera.viewHeight = MathExt.Lerp(this.camera.viewHeight, viewTarget, Math.min(1, dt * 3));
+        if (this.chunks) {
+            this.chunks.radius = this.StreamRadius();
+            this.chunks.Update({ x, z });
+        }
+    }
+
+    /**
+     * World distance from the camera target that stays streamed in: half the diagonal of the
+     * ground the orthographic view covers (its depth stretched by the camera's 35° tilt), plus
+     * room for tall structures standing just outside it.
+     */
+    StreamRadius() {
+        const height = this.camera.viewHeight;
+        const width = height * (this.ui.Screen.Width || this.width) / (this.ui.Screen.Height || this.height);
+        const depth = height / Math.sin(Math.atan2(14, 20));
+        return Math.hypot(width, depth) / 2 + 3;
     }
 
     OnUpdate(dt) {
@@ -978,6 +1042,7 @@ export class HighlandLevel extends Level3D {
         this.remote?.Update(dt);
         if (this.exploring === 'battle') this.FinishBattle();
         if (this.exploring === 'explore') this.campaign.SyncHero(this.player.stats);
+        this.portalGates?.Update(dt, this.exploring === 'explore' ? this.player?.stats : null, this.campaign.clearedZones);
         this.terrain.Highlights(this.turn, this.exploring === 'explore' ? this.exploreRoute : null, this.BattlePreview());
     }
 
@@ -1009,6 +1074,7 @@ export class HighlandLevel extends Level3D {
         this.releaseViewport?.();
         this.remote?.Detach();
         this.hud?.Dispose();
+        this.chunks?.Dispose();
         super.OnExit();
     }
 }

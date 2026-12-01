@@ -125,6 +125,17 @@ export class HighlandActions {
         return true;
     }
 
+    /** Deploys the hero on a blue tile during the placement phase. */
+    Place(tile) {
+        const { turn, player, exploring } = this.state;
+        return exploring === 'battle' && turn.Place(player, tile);
+    }
+
+    /** Ends the placement phase and starts the battle. */
+    StartBattle() {
+        return this.state.exploring === 'battle' && this.state.turn.StartBattle();
+    }
+
     /** Ends the ally's turn: confirms Wait from the facing step, or passes from the command phase. */
     EndTurn() {
         if (!this.AllyTurn()) return false;
@@ -160,17 +171,26 @@ export class HighlandActions {
         const firstClear = !campaign.clearedZones.has(encounterId);
         campaign.clearedZones.add(encounterId);
         campaign.hero.hp = Math.max(1, campaign.hero.hp);
-        campaign.gold += encounterId === 'ashen-ridge' ? 45 : 30;
-        const experience = encounterId === 'ashen-ridge' ? 90 : 60;
+        const { experience, gold } = EncounterReward(encounter?.level);
+        campaign.gold += gold;
         const levels = campaign.AwardExperience(experience);
         if (companion) {
             campaign.AwardCompanionExperience(experience);
             campaign.companion.hp = Math.max(1, campaign.companion.hp);
         }
         const items = campaign.AddLoot([...(encounter?.loot ?? []), ...(firstClear ? encounter?.firstClear ?? [] : [])]);
-        this.state.lootResult = { experience, levels, items };
+        this.state.lootResult = { experience, gold, levels, items };
         return this.state.lootResult;
     }
+}
+
+/**
+ * A victory's experience and gold, scaled by the patrol's level: 20 XP and 10 gold per level
+ * (a level 3 patrol gives 60 XP and 30 gold, the level 10 warlord 200 and 100).
+ */
+export function EncounterReward(level = 1) {
+    const scale = Math.max(1, Math.floor(level || 1));
+    return { experience: 20 * scale, gold: 10 * scale };
 }
 
 export function FaceNearestEnemy(turn) {

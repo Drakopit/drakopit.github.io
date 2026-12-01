@@ -1,18 +1,92 @@
 import { Component } from 'gameforgejs/core';
-import { AbilityBlocked, BattleRules, GetAbilityProfile, TurnBudget } from '../data/BattleRules.js';
+import { AbilityBlocked, BattleRules, GetAbilityProfile, TurnBudget, TurnOrders } from '../data/BattleRules.js';
 import { ActiveSkills } from '../data/ClassSkills.js';
+
+export { TurnOrders };
 
 /** Phases in which the active ally is choosing what to do (the turn timer runs in these). */
 const InputPhases = new Set(['command', 'move', 'target', 'skill-select', 'item', 'face']);
 
 /**
- * CT turn order with Dofus-style budgets: each turn grants AP for abilities and items and MP
- * for movement, both spendable in any order and split across several actions. No input or
- * rendering dependencies.
+ * Turn order (CT or initiative rounds, see `TurnOrders`) with Dofus-style budgets: each turn
+ * grants AP for abilities and items and MP for movement, both spendable in any order and split
+ * across several actions; an ability may be cast again while AP, `perTurn` and its cooldown
+ * allow. Battles may open with a placement phase (`StartPlacement`). No input or rendering
+ * dependencies.
  */
 export class TurnSystem extends Component {
-    constructor(grid, pawns, sound) { super(); this.grid = grid; this.pawns = pawns; this.sound = sound; this.turnLimit = null; this.Reset(); }
-    Reset() { this.phase = 'charge'; this.active = null; this.message = 'The highland watch — defeat the Ash patrol'; this.result = null; this.seed = 74; this.feedback = []; this.command = 0; this.turnTime = 0; this.lastTarget = null; }
+    constructor(grid, pawns, sound) { super(); this.grid = grid; this.pawns = pawns; this.sound = sound; this.turnLimit = null; this.order = 'ct'; this.Reset(); }
+    Reset() {
+        this.phase = 'charge'; this.active = null; this.message = 'The highland watch — defeat the Ash patrol'; this.result = null; this.seed = 74;
+        this.feedback = []; this.command = 0; this.turnTime = 0; this.lastTarget = null;
+        this.round = 0; this.queue = []; this.placement = null;
+    }
+    /** Sets how turns come round (`TurnOrders`); change it before the battle starts. */
+    SetOrder(order) {
+        if (!TurnOrders.includes(order)) throw new RangeError(`Unknown turn order: ${order}`);
+        this.order = order;
+    }
+    /**
+     * Opens the placement phase: the allies may move onto any of `tiles` (`{col,row}`, the blue
+     * deployment tiles) until `StartBattle()`. No time passes meanwhile.
+     */
+    StartPlacement(tiles) {
+        this.placement = (tiles ?? []).map(({ col, row }) => ({ col, row }));
+        this.phase = 'placement';
+        this.active = null;
+        this.message = 'Deploy: choose a blue tile, then start the battle';
+    }
+    /** Whether an ally may be placed on `tile` now. */
+    CanPlace(pawn, tile) {
+        if (this.phase !== 'placement' || !pawn || pawn.stats.team !== 'ally' || pawn.stats.hp <= 0 || !tile) return false;
+        if (!this.placement.some(point => point.col === tile.col && point.row === tile.row)) return false;
+        return !this.Alive().some(other => other !== pawn && other.stats.col === tile.col && other.stats.row === tile.row);
+    }
+    /** Moves an ally onto a deployment tile, facing the nearest enemy. */
+    Place(pawn, tile) {
+        if (!this.CanPlace(pawn, tile)) return false;
+        pawn.stats.col = tile.col;
+        pawn.stats.row = tile.row;
+        const foe = this.Alive().filter(other => other.stats.team !== pawn.stats.team)
+            .sort((a, b) => Math.abs(a.stats.col - tile.col) + Math.abs(a.stats.row - tile.row)
+                - (Math.abs(b.stats.col - tile.col) + Math.abs(b.stats.row - tile.row)) || String(a.stats.id).localeCompare(String(b.stats.id)))[0];
+        if (foe) pawn.stats.facing = BattleRules.Facing(pawn.stats, foe.stats);
+        pawn.travel?.Snap?.();
+        this.sound?.Play?.('step');
+        return true;
+    }
+    /** Ends the placement phase; turns start coming round. */
+    StartBattle() {
+        if (this.phase !== 'placement') return false;
+        this.placement = null;
+        this.phase = 'charge';
+        this.message = this.order === 'initiative' ? 'Initiative: the fastest act first each round' : 'CT advances by speed';
+        this.sound?.Play?.('warning');
+        return true;
+    }
+    /** A unit's initiative (higher acts earlier in a round): its speed, x1.5 while hasted. */
+    Initiative(pawn) {
+        return (pawn.stats.speed ?? 0) * (pawn.stats.haste > 0 ? 1.5 : 1);
+    }
+    /** Living units in initiative order. */
+    InitiativeOrder() {
+        return this.Alive().slice().sort((a, b) => this.Initiative(b) - this.Initiative(a) || String(a.stats.id).localeCompare(String(b.stats.id)));
+    }
+    /**
+     * Who acts next, active unit first: the CT forecast, or the rest of this initiative round
+     * followed by the next one.
+     */
+    UpcomingOrder() {
+        const alive = this.Alive();
+        if (this.order !== 'initiative')
+            return alive.slice().sort((a, b) => {
+                if (a === this.active) return -1;
+                if (b === this.active) return 1;
+                return (100 - a.stats.ct) / a.stats.speed - (100 - b.stats.ct) / b.stats.speed;
+            });
+        const rest = this.queue.filter(pawn => pawn.stats.hp > 0 && pawn !== this.active);
+        return [...(this.active ? [this.active] : []), ...rest, ...this.InitiativeOrder()];
+    }
     Alive() { return this.pawns.filter(p => p.stats.hp > 0); }
     Occupied(actor) { return new Set(this.Alive().filter(p => p !== actor).map(p => this.grid.Key(p.stats))); }
     /** Tiles the actor can reach with its remaining MP (`cost` is the MP each one takes). */
@@ -70,8 +144,10 @@ export class TurnSystem extends Component {
         this.feedback = this.feedback.filter(text => text.life > 0);
         if (this.result)
             return;
+        if (this.phase === 'placement')
+            return;
         if (this.phase === 'charge')
-            this.Charge(dt);
+            this.order === 'initiative' ? this.NextInitiative() : this.Charge(dt);
         else if (this.phase === 'ai') {
             this.delay -= dt;
             if (this.delay <= 0)
@@ -115,6 +191,16 @@ export class TurnSystem extends Component {
             first.stats.ct = Math.max(100, first.stats.ct);
             this.Begin(first);
         }
+    }
+    /** Initiative order: the next living unit of this round starts its turn (a new round when it is spent). */
+    NextInitiative() {
+        this.queue = this.queue.filter(pawn => pawn.stats.hp > 0);
+        if (!this.queue.length) {
+            this.queue = this.InitiativeOrder();
+            this.round++;
+        }
+        const next = this.queue.shift();
+        if (next) this.Begin(next);
     }
     /** Seconds left on the active ally's turn timer, or null when the turn is untimed. */
     TimeLeft() {

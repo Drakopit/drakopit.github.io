@@ -34010,32 +34010,20 @@
       "name": "MISTFELL PASS",
       "type": "MeshInstance3D",
       "layer": "portals",
+      "prefab": "highland_portal",
       "transform": {
         "position": [
           17.25,
-          0.93,
+          1,
           0
         ],
-        "scale": [
-          0.16,
-          0.88,
-          0.16
+        "rotation": [
+          0,
+          1.5707963267948966,
+          0
         ]
       },
       "components": {
-        "Mesh": {
-          "type": "cube",
-          "size": 1
-        },
-        "Material": {
-          "type": "unlit",
-          "color": [
-            1,
-            0.77,
-            0.25,
-            1
-          ]
-        },
         "Data": {
           "portal": {
             "col": 30,
@@ -34055,32 +34043,20 @@
       "name": "SUNLIT MEADOW",
       "type": "MeshInstance3D",
       "layer": "portals",
+      "prefab": "highland_portal",
       "transform": {
         "position": [
           0,
-          0.93,
-          12.65
+          1,
+          12.649999999999999
         ],
-        "scale": [
-          0.16,
-          0.88,
-          0.16
+        "rotation": [
+          0,
+          0,
+          0
         ]
       },
       "components": {
-        "Mesh": {
-          "type": "cube",
-          "size": 1
-        },
-        "Material": {
-          "type": "unlit",
-          "color": [
-            1,
-            0.77,
-            0.25,
-            1
-          ]
-        },
         "Data": {
           "portal": {
             "col": 15,

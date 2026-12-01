@@ -111,9 +111,12 @@ export class CombatDock {
         f.Text('SPACE', layout.pass.x + layout.pass.width / 2, layout.pass.y + layout.pass.height - 6, {
             size: 8, align: 'center', color: canPass ? f.theme.gold : '#718087',
         });
-        // Message and the turn-order timeline sit above the bar.
-        f.Panel({ x: layout.message.x, y: layout.message.y, width: layout.message.width, height: 24 });
-        f.Text(this.Hint(), layout.message.x + 10, layout.message.y + 16, { size: 10, color: f.theme.gold, maxWidth: layout.message.width - 20 });
+        // Message and the turn-order timeline sit above the bar (the placement strip takes the
+        // message row while the hero deploys).
+        if (t.phase !== 'placement') {
+            f.Panel({ x: layout.message.x, y: layout.message.y, width: layout.message.width, height: 24 });
+            f.Text(this.Hint(), layout.message.x + 10, layout.message.y + 16, { size: 10, color: f.theme.gold, maxWidth: layout.message.width - 20 });
+        }
         this.DrawTimeline(layout);
         if (this.hovered >= 0 && slots[this.hovered]) this.DrawSlotTooltip(slots[this.hovered], layout.slots[this.hovered], layout);
     }
@@ -245,12 +248,7 @@ export class CombatDock {
 
     /** Turn order: the active unit first, then by time until each reaches full CT. */
     Order() {
-        const t = this.hud.level.turn;
-        return t.Alive().slice().sort((a, b) => {
-            if (a === t.active) return -1;
-            if (b === t.active) return 1;
-            return (100 - a.stats.ct) / a.stats.speed - (100 - b.stats.ct) / b.stats.speed;
-        });
+        return this.hud.level.turn.UpcomingOrder();
     }
 
     DrawTimeline(layout) {

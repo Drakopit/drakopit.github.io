@@ -13283,32 +13283,20 @@
       "name": "HIGHLAND CITADEL",
       "type": "MeshInstance3D",
       "layer": "portals",
+      "prefab": "highland_portal",
       "transform": {
         "position": [
           11.5,
-          1.48,
+          1.55,
           9.2
         ],
-        "scale": [
-          0.16,
-          0.88,
-          0.16
+        "rotation": [
+          0,
+          1.5707963267948966,
+          0
         ]
       },
       "components": {
-        "Mesh": {
-          "type": "cube",
-          "size": 1
-        },
-        "Material": {
-          "type": "unlit",
-          "color": [
-            1,
-            0.77,
-            0.25,
-            1
-          ]
-        },
         "Data": {
           "portal": {
             "col": 20,
@@ -13328,32 +13316,20 @@
       "name": "MISTFELL PASS",
       "type": "MeshInstance3D",
       "layer": "portals",
+      "prefab": "highland_portal",
       "transform": {
         "position": [
           -11.5,
-          2.58,
+          2.1,
           9.2
         ],
-        "scale": [
-          0.16,
-          0.88,
-          0.16
+        "rotation": [
+          0,
+          1.5707963267948966,
+          0
         ]
       },
       "components": {
-        "Mesh": {
-          "type": "cube",
-          "size": 1
-        },
-        "Material": {
-          "type": "unlit",
-          "color": [
-            0.42,
-            0.82,
-            1,
-            1
-          ]
-        },
         "Data": {
           "portal": {
             "col": 0,

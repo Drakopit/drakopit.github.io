@@ -11,6 +11,34 @@ export const ExtraEnemies = Object.freeze([
     { id: 'adept', name: 'Ash Adept', team: 'enemy', role: 'caster', basicAbility: 'ember-flare', visualStyle: 'wisp', model: 'skeleton-mage', weapon: 'highland-wand', col: 4, row: 7, facing: 0, hp: 26, speed: 21, attack: 8, magic: 14, defense: 1, color: '#9676b8' },
 ]);
 
+/** How far from the authored ally tiles deployment reaches, and how close to an enemy it may get. */
+export const PlacementReach = Object.freeze({ fromAllies: 2, fromEnemies: 3 });
+
+/**
+ * The blue deployment tiles of a battle: walkable tiles within `PlacementReach.fromAllies` of
+ * the authored ally tiles and at least `fromEnemies` from every enemy, in row then column order.
+ * Pure data, shared by the browser and the MMO server.
+ * @param {{ units: Object[] }} battleData - From `BattleFromScene`.
+ * @param {{ cols: number, rows: number, Get(col: number, row: number): Object|null }} grid
+ * @param {Object[]} units - The battle's units (`BuildBattleUnits`).
+ * @returns {{col: number, row: number}[]}
+ */
+export function PlacementTiles(battleData, grid, units) {
+    const anchors = battleData.units.filter(unit => unit.team === 'ally');
+    const enemies = units.filter(unit => unit.team === 'enemy');
+    const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
+    const tiles = [];
+    for (let row = 0; row < grid.rows; row++)
+        for (let col = 0; col < grid.cols; col++) {
+            const tile = { col, row };
+            if (!grid.Get(col, row)) continue;
+            if (!anchors.some(anchor => distance(anchor, tile) <= PlacementReach.fromAllies)) continue;
+            if (enemies.some(enemy => distance(enemy, tile) < PlacementReach.fromEnemies)) continue;
+            tiles.push(tile);
+        }
+    return tiles;
+}
+
 /** The hero's battle unit from the campaign: stats, gear visuals and learned skills. */
 export function HeroUnit(campaign) {
     const hero = campaign.hero;

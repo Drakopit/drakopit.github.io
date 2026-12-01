@@ -11,11 +11,13 @@ export {
     DirectionalLight,
     Geometry3D,
     HemisphereLight,
+    InstancedMesh,
     Mesh,
     PerspectiveCamera,
     PointLight,
     PrimitiveMesh,
     Scene3D,
+    SceneChunks,
     SceneManifest3D,
     Skybox,
     SpotLight,
@@ -45,6 +47,7 @@ export { PhysicsWorld3D } from "./Physics/PhysicsWorld3D.js";
 export { Model3D } from "./Model/Model3D.js";
 export { ModelMeshFactory } from "./Model/ModelMeshFactory.js";
 export { SkeletalAnimator } from "./Animation/SkeletalAnimator.js";
+export { GpuSkin } from "./Animation/GpuSkin.js";
 
 export { SurfaceMaterial } from './Render3D/Material/SurfaceMaterial.js';
 export { SurfaceAnimator } from './Environment/SurfaceAnimator.js';

@@ -3,10 +3,12 @@ export { Transform3D } from "./Core/Transform3D.js";
 
 export { Scene3D } from "./Scene/Scene3D.js";
 export { SceneManifest3D } from "./Scene/SceneManifest3D.js";
+export { SceneChunks } from "./Scene/SceneChunks.js";
 export { Skybox } from "./Skybox/Skybox.js";
 export { PerspectiveCamera } from "./Camera/PerspectiveCamera.js";
 
 export { Mesh } from "./Mesh/Mesh.js";
+export { InstancedMesh } from "./Mesh/InstancedMesh.js";
 export { Geometry3D } from "./Mesh/Geometry3D.js";
 export { PrimitiveMesh } from "./Mesh/PrimitiveMesh.js";
 

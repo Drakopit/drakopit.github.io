@@ -1,6 +1,15 @@
 import { Rectangle, TextBox } from 'gameforgejs/2d';
 import { DefaultServerUrl, NetworkConfig, NetworkModes } from '../net/MmoClient.js';
 import { PasswordBox } from './PasswordBox.js';
+import { CredentialsProblem } from '../net/AccountRules.js';
+
+/**
+ * Keyboard options for a field's OS input (phones and tablets only show a keyboard for a real
+ * input). Outside a browser (tests, server) fields take keys from HandleInput instead.
+ */
+export function NativeKeyboard(options) {
+    return typeof document !== 'undefined' ? options : false;
+}
 
 /** Title-screen rows of the network form, relative to the panel top. */
 export function NetworkFormLayout(x, y, width) {
@@ -27,13 +36,13 @@ export class NetworkPanel {
         this.mode = this.network.mode;
         this.memory = level.NetworkMemory?.() ?? {};
         this.modeButtons = NetworkModes.map(mode => hud.Button(mode.toUpperCase(), () => this.SetMode(mode)));
-        this.address = new TextBox(hud.screen);
+        this.address = new TextBox(hud.screen, { nativeInput: NativeKeyboard({ inputMode: 'url', autocomplete: 'url', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'next' }) });
         this.address.SetPlaceholder('Server address (ws://host:7878/mmo)');
         this.address.SetMaxLength(120);
-        this.username = new TextBox(hud.screen);
+        this.username = new TextBox(hud.screen, { nativeInput: NativeKeyboard({ autocomplete: 'username', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'next' }) });
         this.username.SetPlaceholder('Username');
         this.username.SetMaxLength(16);
-        this.password = new PasswordBox(hud.screen);
+        this.password = new PasswordBox(hud.screen, { nativeInput: NativeKeyboard({ type: 'password', autocomplete: 'current-password', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go' }) });
         this.password.SetPlaceholder('Password (8+ characters)');
         this.password.SetMaxLength(128);
         this.login = hud.Button('LOGIN', () => this.Submit(false));
@@ -43,6 +52,7 @@ export class NetworkPanel {
         this.address.onSubmit = () => this.Focus(this.username);
         this.username.onSubmit = () => this.Focus(this.password);
         this.password.onSubmit = () => this.Submit(false);
+        for (const field of this.fields) field.onTab = step => this.Step(field, step);
         this.SetMode(this.mode);
     }
 
@@ -60,20 +70,33 @@ export class NetworkPanel {
         return this.mode !== 'offline' && !this.hud.level.signedIn;
     }
 
+    /**
+     * Moves typing to `field`. It is activated before the others are let go, so a phone keyboard
+     * moves to the next field instead of closing and reopening.
+     */
     Focus(field) {
-        for (const other of [...this.fields, this.hud.nameField]) other.SetActive(other === field);
+        field?.SetActive(true);
+        for (const other of [...this.fields, this.hud.nameField]) if (other !== field) other.SetActive(false);
+    }
+
+    /** The field `step` places after (+1) or before (-1) `field`, focused. */
+    Step(field, step) {
+        const count = this.fields.length;
+        this.Focus(this.fields[(this.fields.indexOf(field) + step + count) % count]);
     }
 
     Submit(register) {
         for (const field of this.fields) field.SetActive(false);
         const level = this.hud.level;
-        return level.SignIn({
-            mode: this.mode,
-            address: this.address.GetText(),
-            username: this.username.GetText().trim(),
-            password: this.password.GetText(),
-            register,
-        }).then(ok => { if (ok) this.password.SetText(''); return ok; });
+        const credentials = { username: this.username.GetText().trim(), password: this.password.GetText(), register };
+        const problem = CredentialsProblem(credentials);
+        if (problem) {
+            level.turn.message = problem;
+            level.sound?.Play?.('warning');
+            return Promise.resolve(false);
+        }
+        return level.SignIn({ mode: this.mode, address: this.address.GetText().trim(), ...credentials })
+            .then(ok => { if (ok) this.password.SetText(''); return ok; });
     }
 
     /** Clicks on the fields (only the visible ones have a real box). */
@@ -91,10 +114,7 @@ export class NetworkPanel {
     HandleInput(event) {
         const field = this.ActiveField();
         if (!field) return false;
-        if (event.key === 'Tab') {
-            const next = this.fields[(this.fields.indexOf(field) + (event.shiftKey ? 2 : 1)) % this.fields.length];
-            this.Focus(next);
-        }
+        if (event.key === 'Tab') this.Step(field, event.shiftKey ? -1 : 1);
         else if (event.key === 'Enter') field.onSubmit?.();
         else if (event.key === 'Escape') field.SetActive(false);
         else if (event.key === 'Backspace' || (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey)) field.HandleInput(event);

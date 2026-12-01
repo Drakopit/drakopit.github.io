@@ -13,7 +13,7 @@ import { BagColumns, BagSorts, InventoryLayout, InventoryPanel } from './Invento
 import { EquipmentLayout, EquipmentPanel } from './EquipmentPanel.js';
 import { CompareStats, ItemValue } from './ItemCard.js';
 import { DrawItemIcon } from './ItemIcons.js';
-import { NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
+import { NativeKeyboard, NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
 
 export { DockLayout, InventoryLayout, EquipmentLayout, NetworkFormLayout };
 
@@ -114,11 +114,42 @@ export function BattleResultTitle(result, pawns = []) {
     return (pawns ?? []).filter(pawn => pawn.stats.team === 'ally').length > 1 ? 'PARTY DEFEATED' : 'HERO DEFEATED';
 }
 
+/**
+ * HUDFrame that remembers every panel drawn this frame, so world clicks can tell exactly what
+ * the HUD covers (instead of reserving whole strips of the screen). Panels drawn inside
+ * `Passive` (tooltips) are not recorded: taps go through them.
+ */
+export class RecordingFrame extends HUDFrame {
+    constructor(draw, theme) {
+        super(draw, theme);
+        this.regions = [];
+        this.passive = 0;
+    }
+
+    Begin() { this.regions = []; }
+
+    Panel(rect) {
+        super.Panel(rect);
+        if (!this.passive) this.regions.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+    }
+
+    Passive(draw) {
+        this.passive++;
+        try { return draw(); }
+        finally { this.passive--; }
+    }
+
+    Contains(point) {
+        return this.regions.some(rect => point.x >= rect.x && point.x <= rect.x + rect.width
+            && point.y >= rect.y && point.y <= rect.y + rect.height);
+    }
+}
+
 export class TacticalHUD {
     constructor(level) {
         this.level = level;
         this.screen = level.ui.Screen;
-        this.frame = new HUDFrame(level.ui.Draw);
+        this.frame = new RecordingFrame(level.ui.Draw);
         this.help = new InputHelpPanel(new Draw(this.screen), {
             title: 'Highland Tactics / Controls',
             lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN: / opens zone chat · Enter sends · Esc cancels.', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
@@ -226,10 +257,10 @@ export class TacticalHUD {
         this.inventory = new InventoryPanel(this);
         this.equipmentPanel = new EquipmentPanel(this);
         this.settingsHelp = this.Button('HELP [H]', () => this.help.Toggle());
-        this.nameField = new TextBox(this.screen);
-        this.nameField.SetPlaceholder('Character name');
+        // Starts empty: the placeholder is only a hint and is never taken as the hero's name.
+        this.nameField = new TextBox(this.screen, { nativeInput: NativeKeyboard({ autocapitalize: 'words', spellcheck: false, enterKeyHint: 'done' }) });
+        this.nameField.SetPlaceholder('Hero name');
         this.nameField.SetMaxLength(20);
-        this.nameField.SetText('Highland Recruit');
         this.nameField.onSubmit = () => this.nameField.SetActive(false);
         this.network = new NetworkPanel(this);
         this.nameFieldInput = event => this.network.HandleInput(event) || this.HandleNameInput(event)
@@ -897,9 +928,11 @@ export class TacticalHUD {
         return 116;
     }
 
-    /** Whether a point is over a HUD panel drawn on top of the battlefield. */
+    /** Whether a point is over anything the HUD drew last frame: panels, buttons or the ring menu. */
     PointOverHud(point) {
         const inside = rect => Boolean(rect && point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height);
+        if (this.frame.Contains?.(point)) return true;
+        if (this.ringOpen && this.ringLayout && RadialMenuHitTest(point, this.ringLayout) >= 0) return true;
         return inside(this.inspectionRect) || (this.level.turn?.phase === 'placement' && inside(this.placementRect));
     }
 
@@ -1088,7 +1121,8 @@ export class TacticalHUD {
     DrawCharacterCreation() {
         const { level: l, screen: s, frame: f } = this;
         const network = this.network, form = network.FormVisible;
-        const width = Math.min(500, s.Width - 28), x = (s.Width - width) / 2, y = Math.max(96, (s.Height - 344) / 2);
+        const width = Math.min(500, s.Width - 28), x = (s.Width - width) / 2;
+        const y = this.LiftAboveKeyboard(Math.max(96, (s.Height - 344) / 2), form);
         const context = s.Context;
         context.save(); context.fillStyle = 'rgba(5,12,17,.42)'; context.fillRect(0, 0, s.Width, s.Height); context.restore();
         f.Panel({ x, y, width, height: 332 });
@@ -1103,6 +1137,19 @@ export class TacticalHUD {
             return;
         }
         this.DrawCreationChoices(x, y + 32, width);
+    }
+
+    /**
+     * The creation panel's top, raised while a phone keyboard covers the field being typed in
+     * (its bottom edge sits at a fixed offset below the panel top).
+     */
+    LiftAboveKeyboard(y, form) {
+        const network = this.network;
+        const active = form ? network.ActiveField() : this.nameField.isActive ? this.nameField : null;
+        const inset = active ? TextBox.KeyboardInset?.(this.screen) ?? 0 : 0;
+        if (!(inset > 0)) return y;
+        const bottom = new Map([[network.address, 144], [network.username, 184], [network.password, 224], [this.nameField, 144]]).get(active);
+        return Math.max(44 - bottom, Math.min(y, this.screen.Height - inset - 12 - bottom));
     }
 
     /** Name, calling and the BEGIN / CONTINUE (or SIGN OUT) buttons, from `y` down. */
@@ -1613,6 +1660,7 @@ export class TacticalHUD {
     }
 
     Draw() {
+        this.frame.Begin?.();
         for (const item of this.buttons) item.button.enabled = false;
         this.nameField.SetBox(new Rectangle(-1000, -1000, 0, 0));
         this.network.Hide();
@@ -1641,7 +1689,7 @@ export class TacticalHUD {
                 if (nearest?.distance <= 1) this.DrawVendorPrompt(nearest.vendor);
             }
             if (l.hoveredEncounter)
-                this.DrawEncounterTooltip();
+                this.frame.Passive(() => this.DrawEncounterTooltip());
         }
         else if (l.exploring === 'result') {
             const width = Math.min(420, s.Width - 32), x = (s.Width - width) / 2, y = (s.Height - 132) / 2;

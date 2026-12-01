@@ -239,7 +239,7 @@ export class CombatDock {
         const width = Math.min(260, s.Width - 20), height = slot.blocked ? 78 : 62;
         const x = Math.max(10, Math.min(s.Width - width - 10, rect.x + rect.size / 2 - width / 2));
         const y = Math.max(this.hud.headerHeight, layout.top - height - 4);
-        f.Panel({ x, y, width, height });
+        f.Passive(() => f.Panel({ x, y, width, height }));
         f.Text(title, x + 10, y + 18, { size: 11, weight: 700, color: f.theme.gold, maxWidth: width - 20 });
         f.Text(detail, x + 10, y + 34, { size: 9, maxWidth: width - 20 });
         f.Text(description, x + 10, y + 50, { size: 9, color: f.theme.muted, maxWidth: width - 20 });

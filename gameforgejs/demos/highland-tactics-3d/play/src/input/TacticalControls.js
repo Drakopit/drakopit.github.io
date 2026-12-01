@@ -4,6 +4,9 @@ import { ActiveSkills } from '../data/ClassSkills.js';
 import { DefaultTarget } from './ControlModes.js';
 import { CommandAvailable, FaceNearestEnemy, HotbarSlots } from '../data/HighlandActions.js';
 
+/** How far (screen pixels) a tap or click may miss a valid tile and still land on it. */
+const SnapRadius = { touch: 22, mouse: 8 };
+
 /** Phases in which the PC dock's hotbar keys apply. */
 const HotbarPhases = new Set(['command', 'move', 'target', 'skill-select', 'item']);
 
@@ -238,7 +241,7 @@ export class TacticalControls {
             }
             this.facingPointer = { x: point.x, y: point.y };
             for (const raw of this.Points()) {
-                const facing = l.terrain.FacingAtPoint(Touch.ToScreen(raw, l.ui.Screen), t, l.camera, l.ui.Screen);
+                const facing = l.terrain.FacingAtPoint(Touch.ToScreen(raw.position, l.ui.Screen), t, l.camera, l.ui.Screen);
                 if (facing >= 0) {
                     t.active.stats.facing = facing;
                     l.actions.EndTurn();
@@ -255,20 +258,21 @@ export class TacticalControls {
 
     /** Placement phase: a click or tap on a blue tile deploys the hero there. */
     PickPlacementTile() {
-        const l = this.level;
+        const l = this.level, t = l.turn;
         for (const raw of this.Points()) {
-            const point = Touch.ToScreen(raw, l.ui.Screen);
+            const point = Touch.ToScreen(raw.position, l.ui.Screen);
             if (!this.InWorld(point)) continue;
-            const tile = this.PickBattle(point);
+            const tile = this.PickBattle(point, ({ tile }) => t.CanPlace(l.player, tile), raw.touch);
             if (tile && l.actions.Place(tile)) return true;
         }
         return false;
     }
 
+    /** This frame's new taps and left clicks, as `{ position, touch }` in client space. */
     Points() {
-        const points = Input.instance.touch.GetStartedTouches().map(contact => contact.startPosition);
+        const points = Input.instance.touch.GetStartedTouches().map(contact => ({ position: contact.startPosition, touch: true }));
         if (Input.instance.mouse.buttonsDown[0])
-            points.push(Input.instance.mouse.position);
+            points.push({ position: Input.instance.mouse.position, touch: false });
         return points;
     }
 
@@ -277,7 +281,7 @@ export class TacticalControls {
         l.hoveredEncounter = null;
         if (l.exploring !== 'explore' || !l.GroupLeaders().length || l.hud.panel) return;
         const point = Touch.ToScreen(Input.instance.mouse.position, l.ui.Screen);
-        if (point.y < l.hud.headerHeight || point.y > l.ui.Screen.Height - 116) return;
+        if (!this.InWorld(point)) return;
         const tile = this.PickWorld(point);
         l.hoveredEncounter = l.GroupAt(tile);
     }
@@ -291,10 +295,29 @@ export class TacticalControls {
             pawn.stats.col === hit.tile.col && pawn.stats.row === hit.tile.row) ?? null : null;
     }
 
-    /** The battle tile under a screen point: a clicked unit gives its own tile. */
-    PickBattle(point) {
-        const l = this.level;
-        return l.terrain.PickAt(point, l.camera, l.ui.Screen, l.turn.Alive?.() ?? [])?.tile ?? null;
+    /**
+     * The battle tile under a screen point: a clicked unit gives its own tile. With `accept`,
+     * the first hit along the ray that it takes wins (a unit does not hide a valid tile behind
+     * it), and a near miss snaps to the closest valid tile.
+     */
+    PickBattle(point, accept = null, touch = false) {
+        const l = this.level, pawns = l.turn.Alive?.() ?? [];
+        if (!accept) return l.terrain.PickAt(point, l.camera, l.ui.Screen, pawns)?.tile ?? null;
+        const radius = touch ? SnapRadius.touch : SnapRadius.mouse;
+        return l.terrain.PickFor(point, l.camera, l.ui.Screen, pawns, accept, radius)?.tile ?? null;
+    }
+
+    /** What a battle click may land on in the current phase (see PickBattle). */
+    BattleAccept() {
+        const t = this.level.turn, active = t.active;
+        if (!active) return null;
+        const reach = ['command', 'move'].includes(t.phase) ? t.Range() : null;
+        const reachable = tile => Boolean(reach?.get(t.grid.Key(tile))?.path?.length);
+        if (t.phase === 'target') return ({ pawn }) => Boolean(pawn) && t.CanTarget(pawn);
+        if (t.phase === 'move') return ({ tile, pawn }) => !pawn && reachable(tile);
+        if (t.phase === 'command')
+            return ({ tile, pawn }) => (pawn ? pawn !== active && pawn.stats.team !== active.stats.team : reachable(tile));
+        return null;
     }
 
     /** The exploration tile under a screen point: clicking an NPC or a patrol leader gives its tile. */
@@ -306,10 +329,10 @@ export class TacticalControls {
     PickTile() {
         const l = this.level, t = l.turn;
         for (const raw of this.Points()) {
-            const point = Touch.ToScreen(raw, l.ui.Screen);
+            const point = Touch.ToScreen(raw.position, l.ui.Screen);
             if (!this.InWorld(point))
                 continue;
-            const tile = this.PickBattle(point);
+            const tile = this.PickBattle(point, this.BattleAccept(), raw.touch);
             if (tile) {
                 t.cursor = { col: tile.col, row: tile.row };
                 this.Confirm();
@@ -318,10 +341,10 @@ export class TacticalControls {
         }
     }
 
-    /** Whether a screen point is over the battlefield rather than the header or the bottom bar. */
+    /** Whether a screen point is on the screen and not over a HUD panel, button or menu. */
     InWorld(point) {
-        const l = this.level;
-        return point.y >= l.hud.headerHeight && point.y <= l.ui.Screen.Height - (l.hud.BottomInset?.() ?? 116)
+        const l = this.level, s = l.ui.Screen;
+        return point.x >= 0 && point.y >= 0 && point.x <= s.Width && point.y <= s.Height
             && !l.hud.PointOverHud?.(point);
     }
 
@@ -336,9 +359,9 @@ export class TacticalControls {
     PickCommandTile() {
         const l = this.level, t = l.turn;
         for (const raw of this.Points()) {
-            const point = Touch.ToScreen(raw, l.ui.Screen);
+            const point = Touch.ToScreen(raw.position, l.ui.Screen);
             if (!this.InWorld(point)) continue;
-            const tile = this.PickBattle(point);
+            const tile = this.PickBattle(point, this.BattleAccept(), raw.touch);
             if (!tile) continue;
             t.cursor = { col: tile.col, row: tile.row };
             const occupant = t.Alive().find(pawn => pawn.stats.col === tile.col && pawn.stats.row === tile.row);
@@ -386,10 +409,8 @@ export class TacticalControls {
         const l = this.level;
         if (l.hud.panel) return;
         for (const raw of this.Points()) {
-            const point = Touch.ToScreen(raw, l.ui.Screen);
-            const headerHeight = l.hud.headerHeight;
-            const bottomInset = l.ui.Screen.Width < 640 ? 132 : 90;
-            if (point.y < headerHeight || point.y > l.ui.Screen.Height - bottomInset)
+            const point = Touch.ToScreen(raw.position, l.ui.Screen);
+            if (!this.InWorld(point))
                 continue;
             const tile = this.PickWorld(point);
             if (tile) {

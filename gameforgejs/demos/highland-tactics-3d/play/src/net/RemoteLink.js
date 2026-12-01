@@ -1,4 +1,5 @@
 import { Archetypes, HighlandCampaign } from '../data/HighlandCampaign.js';
+import { NoticeLine } from './ChatLine.js';
 
 /**
  * Online/LAN play for one level. The browser keeps running the same rules it runs offline, so
@@ -81,7 +82,17 @@ export class RemoteLink {
         const on = (type, listener) => this.unsubscribe.push(this.client.On(type, listener));
         on('presence', message => this.Presence(message.player));
         on('presence.leave', message => this.RemoveGhost(message.id));
-        on('chat', message => this.level.hud?.RecordChat?.(message.from, message.text));
+        on('chat', message => this.level.hud?.RecordChat?.(message.from, message.text, message));
+        on('notice', message => this.Log(NoticeLine(message)));
+        // Staff commands: a game master moved the hero (maybe to another zone) or gave them something.
+        on('teleported', message => {
+            if (message.by) this.Log(`${message.by} moved you.`);
+            if (message.save && this.level.exploring === 'explore') this.level.EnterServerZone?.(message.save);
+        });
+        on('granted', message => {
+            if (message.text) this.Log(message.text);
+            if (message.save) this.level.ApplyServerSave?.(message.save);
+        });
         on('kicked', message => this.Lost(message.reason ?? 'Signed in from another window.'));
         on('close', message => this.Lost(message.reason));
         if (this.level.exploring === 'battle')
@@ -104,6 +115,11 @@ export class RemoteLink {
         const run = this.queue.then(() => this.client.Request(type, payload));
         this.queue = run.catch(() => {});
         return run;
+    }
+
+    /** A line in the HUD's world log. */
+    Log(text) {
+        if (text) this.level.hud?.RecordLog?.(text);
     }
 
     Message(text) {
@@ -195,7 +211,11 @@ export class RemoteLink {
     Chat(text) {
         const clean = String(text ?? '').trim();
         if (!clean || this.status !== 'online') return Promise.resolve(false);
-        return this.Send('chat', { text: clean }).then(() => true).catch(error => { this.Fail(error); return false; });
+        // A `/command` answers with a notice (help, "Muted X", ...); refusals show like any other.
+        return this.Send('chat', { text: clean }).then(reply => {
+            if (reply?.t === 'notice') this.Log(NoticeLine(reply));
+            return true;
+        }).catch(error => { this.Fail(error); return false; });
     }
 
     // ---------- battles ----------

@@ -36,11 +36,13 @@ export function DevMode(location = globalThis.location) {
  * The `network` section of config/game.config.json, with defaults for anything missing. Players
  * get Online only, on `onlineUrl`. Offline, LAN and a custom address are for development (see
  * `DevMode`, or `network.dev: true` for a dev build), and for a build with no `onlineUrl`.
+ * `network.dev: false` is a player build wherever it runs: the desktop and mobile apps load the
+ * game from `tauri.localhost` / `https://localhost`, which `DevMode` would take for development.
  */
 export function NetworkConfig(config, location = globalThis.location) {
     const network = config?.network ?? {};
     const onlineUrl = typeof network.onlineUrl === 'string' ? network.onlineUrl.trim() : '';
-    const dev = network.dev === true || DevMode(location);
+    const dev = typeof network.dev === 'boolean' ? network.dev : DevMode(location);
     const modes = dev || !onlineUrl ? NetworkModes : Object.freeze(['online']);
     return {
         mode: modes.length === 1 ? 'online' : NetworkModes.includes(network.mode) ? network.mode : 'offline',
@@ -219,8 +221,10 @@ export function ActiveSession() {
  * The client emits `reconnecting` ({attempt, delay}) before each try, `resumed` (the server's
  * reply) when it is back and `lost` ({reason}) when it gives up.
  */
-export function StartSession({ client, account, token, mode, reconnect = {} }) {
-    current = { client, account, token, mode, reconnecting: null };
+export function StartSession({ client, account, token, mode, address = null, reconnect = {} }) {
+    // `lobby`: at character select (a resume then stays there instead of entering the world).
+    current = { client, account, token, mode, address, lobby: false, reconnecting: null };
+    RememberSession(current);
     const session = current;
     client.On('close', message => {
         if (current !== session) return;
@@ -250,7 +254,7 @@ async function Reconnect(session, reason, { delays = ReconnectDelays, budgetMs =
         if (current !== session) return;
         try {
             await client.Connect();
-            const reply = await client.Request('resume', { token: session.token });
+            const reply = await client.Request('resume', { token: session.token, ...(session.lobby ? { lobby: true } : {}) });
             if (current !== session) return;
             session.account = reply.account ?? session.account;
             session.token = reply.token ?? session.token;
@@ -278,5 +282,38 @@ async function Reconnect(session, reason, { delays = ReconnectDelays, budgetMs =
 export function EndSession() {
     const session = current;
     current = null;
+    ForgetSession();
     session?.client.Close();
+}
+
+/**
+ * The session survives a reload of the same tab (sessionStorage, never localStorage: closing the
+ * tab forgets it): its server, account and token, so the game can resume to character select
+ * without the password. The password itself is never stored.
+ */
+export const SessionStorageKey = 'highland-session-v1';
+
+function SessionStore() {
+    try { return globalThis.sessionStorage ?? null; }
+    catch { return null; }
+}
+
+export function RememberSession({ address, mode, account, token }) {
+    if (!address || !token) return;
+    try { SessionStore()?.setItem(SessionStorageKey, JSON.stringify({ address, mode, username: account?.username ?? null, token })); }
+    catch { /* storage is optional */ }
+}
+
+/** @returns {{ address: string, mode: string, username: string | null, token: string } | null} */
+export function RememberedSession() {
+    try {
+        const saved = JSON.parse(SessionStore()?.getItem(SessionStorageKey) ?? 'null');
+        return saved && typeof saved.address === 'string' && typeof saved.token === 'string' ? saved : null;
+    }
+    catch { return null; }
+}
+
+export function ForgetSession() {
+    try { SessionStore()?.removeItem(SessionStorageKey); }
+    catch { /* storage is optional */ }
 }

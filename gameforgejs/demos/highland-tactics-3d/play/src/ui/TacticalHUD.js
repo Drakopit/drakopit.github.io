@@ -18,6 +18,12 @@ import { ChannelColors, ChannelLabel } from '../net/ChatInput.js';
 import { StarBonus } from '../data/Spawner.js';
 import { NativeKeyboard, NetworkFormLayout, NetworkPanel } from './NetworkPanel.js';
 import { BankPanel, ChatTabsBar, DrawPartyFrame, InvitePrompt, SocialPanel, TradePanel } from './SocialPanels.js';
+import { GameMenu } from './GameMenu.js';
+import { FloatingTextStyle, SpellEffects } from '../rendering/SpellEffects.js';
+import { CharacterSelect, DrawClassEmblem, DrawFooter, DrawLogo, DrawTitleBackdrop, NewsPanel, TitleLayout } from './TitleScreen.js';
+
+/** The build shown on the title screen's footer. */
+export const ClientVersion = 'alpha 0.4';
 
 export { DockLayout, InventoryLayout, EquipmentLayout, NetworkFormLayout };
 
@@ -156,7 +162,7 @@ export class TacticalHUD {
         this.frame = new RecordingFrame(level.ui.Draw);
         this.help = new InputHelpPanel(new Draw(this.screen), {
             title: 'Highland Tactics / Controls',
-            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · H help', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN chat: Enter (or tap the bar) types · Enter sends · Esc closes · Tab or the pill picks Zone/World/Trade/Party/Guild. /w name, /world, /trade, /p, /g, /s, /invite, /help.', 'G social: party, guild and nearby heroes (invite, trade).', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
+            lines: ['Arrows / WASD move across zones and choose battle commands.', 'Click any reachable open tile to walk there; click highlighted tiles in battle.', 'I inventory · E gear · C character & attributes · K skills · M map · F vendor · B settings · H help · Esc game menu (character select, log out)', 'Inventory (I): [ ] tabs · / search · Enter use/equip/read. Equipment (E): arrows pick slot/item · Enter equip.', 'Online/LAN chat: Enter (or tap the bar) types · Enter sends · Esc closes · Tab or the pill picks Zone/World/Trade/Party/Guild. /w name, /world, /trade, /p, /g, /s, /invite, /help.', 'G social: party, guild and nearby heroes (invite, trade).', 'Shop: up/down select · left/right buy/sell · Enter trade.', 'PC battle: 1 attack · 2–7 skills · 8–0 items · Space pass turn · click tiles to move or aim · V ring.'],
         });
         this.panel = null;
         this.selectedArchetype = 'vanguard';
@@ -197,7 +203,8 @@ export class TacticalHUD {
             { label: 'Shop', shortcut: 'F', icon: 'shop' },
             ...(level.partyControlEnabled ? [{ label: 'Party', shortcut: 'P', panel: 'party', icon: 'party' }] : []),
             { label: 'Social', shortcut: 'G', panel: 'social', icon: 'party' },
-            { label: 'Settings', shortcut: 'B', panel: 'settings', icon: 'help' },
+            // Settings [B], help, character select and log out live in the game menu.
+            { label: 'Menu', shortcut: 'Esc', icon: 'menu', menu: true },
         ].map(item => ({ ...item, button: this.Button('', () => this.ActivateBar(item)).button }));
         this.bagCategories = Object.keys(BagFilters).map(category => ({
             ...this.Button(category.toUpperCase(), () => this.SelectBagCategory(category)),
@@ -287,7 +294,14 @@ export class TacticalHUD {
         this.chat = { released: false, get active() { return chatBox.isActive; } };
         this.chatPill = this.Button('ZONE', () => this.CycleChatChannel(1));
         this.chatVisible = false;
-        this.nameFieldInput = event => this.network.HandleInput(event) || this.HandleNameInput(event)
+        this.menu = new GameMenu(this);
+        this.effects = new SpellEffects();
+        /** Battle time scale: below 1 during a heavy blow's hit-stop. */
+        this.timeScale = 1;
+        this.characterSelect = new CharacterSelect(this);
+        this.news = new NewsPanel(this);
+        this.backToSelect = this.Button('BACK', () => level.BackToCharacterSelect());
+        this.nameFieldInput = event => this.network.HandleInput(event) || this.characterSelect.HandleInput(event) || this.HandleNameInput(event)
             || this.HandleChatInput(event) || this.HandleSearchInput(event);
         if (typeof window !== 'undefined') window.addEventListener('keydown', this.nameFieldInput);
     }
@@ -666,10 +680,12 @@ export class TacticalHUD {
             this.lastTurnMessage = message;
             if (!this.log?.slice(-LogLines).includes(message)) this.RecordLog(message);
         }
+        if (this.level.exploring === 'battle') this.effects?.Take(this.level.turn);
+        this.timeScale = this.effects?.Update(dt) ?? 1;
         this.inventory?.Update(dt);
         this.equipmentPanel?.Update(dt);
         this.level.remote?.social?.Update(dt);
-        if (this.level.exploring === 'creation' && (this.nameField?.Click?.() | this.network?.Click()))
+        if (this.level.exploring === 'creation' && (this.nameField?.Click?.() | this.network?.Click() | this.characterSelect?.ClickField()))
             this.level.controls?.SuppressNextWorldClick();
         const command = this.level.exploring === 'battle' && this.level.turn.phase === 'command';
         if (this.level.turn.phase !== 'skill-select') {
@@ -716,7 +732,8 @@ export class TacticalHUD {
 
     ActivateBar(item) {
         if (this.level.exploring !== 'explore' || item.unavailable) return;
-        if (item.panel) this.TogglePanel(item.panel);
+        if (item.menu) this.menu.Open();
+        else if (item.panel) this.TogglePanel(item.panel);
         else if (item.icon === 'shop') this.level.InteractShopkeeper();
         else if (item.icon === 'help') this.help.Toggle();
     }
@@ -768,10 +785,14 @@ export class TacticalHUD {
         context.textBaseline = 'middle';
         context.fillText(hero.className[0], 44, 48);
         context.restore();
-        const points = l.exploring === 'creation' ? 0 : l.campaign.attributePoints ?? 0;
-        if (points > 0)
-            f.Text(`+${points} ATTR [C]`, statusWidth, 29, { size: 9, weight: 700, align: 'right', color: '#9fe0a8' });
-        f.Text(hero.name, 75, 29, { size: 12, weight: 700, maxWidth: statusWidth - (points > 0 ? 150 : 85) });
+        // Unspent points, with the panel that spends them: attributes [C], skills [K].
+        const unspent = l.exploring === 'creation' ? [] : [
+            [l.campaign.attributePoints ?? 0, 'ATTR [C]'],
+            [l.campaign.skillPoints ?? 0, 'SP [K]'],
+        ].filter(([count]) => count > 0).map(([count, label]) => `+${count} ${label}`);
+        if (unspent.length)
+            f.Text(unspent.join(' · '), statusWidth, 29, { size: 9, weight: 700, align: 'right', color: '#9fe0a8' });
+        f.Text(hero.name, 75, 29, { size: 12, weight: 700, maxWidth: statusWidth - 85 - unspent.length * 70 });
         f.Text(`Lv ${hero.level} · ${hero.className}`, 75, 44, { size: 10, color: f.theme.gold, maxWidth: statusWidth - 85 });
         f.Text(`HP ${hp}/${maxHp} · ${l.campaign.gold}G${compact ? '' : ` · AP ${hero.apMax ?? 6} · MP ${hero.mpMax ?? 3}`}`, 75, 58, { size: 10, maxWidth: statusWidth - 85 });
         f.Meter(hp / maxHp, { x: 75, y: 63, width: statusWidth - 86, height: 4 }, '#72d4b0');
@@ -972,6 +993,9 @@ export class TacticalHUD {
             else if (item.icon === 'shop') {
                 c.moveTo(x - 7, y - 1); c.lineTo(x, y - 7); c.lineTo(x + 7, y - 1); c.lineTo(x + 7, y + 7); c.lineTo(x - 7, y + 7); c.closePath(); c.moveTo(x - 2, y + 7); c.lineTo(x - 2, y + 1); c.lineTo(x + 2, y + 1); c.lineTo(x + 2, y + 7);
             }
+            else if (item.icon === 'menu') {
+                for (const offset of [-6, 0, 6]) { c.moveTo(x - 8, y + offset); c.lineTo(x + 8, y + offset); }
+            }
             c.stroke();
             if (item.icon === 'help') { c.font = 'bold 16px sans-serif'; c.textAlign = 'center'; c.fillText('?', x, y + 6); }
             c.restore();
@@ -983,6 +1007,7 @@ export class TacticalHUD {
         if (hovered) {
             const text = hovered.item.unavailable ? 'Party / roster not available yet'
                 : hovered.item.icon === 'shop' ? 'Trade with a nearby vendor [F]'
+                : hovered.item.menu ? 'Settings, help, character select, log out [Esc]'
                 : `${hovered.item.label} [${hovered.item.shortcut}]`;
             const width = Math.min(220, s.Width - 20), x = Math.max(10, Math.min(s.Width - width - 10, hovered.rect.x));
             const y = layout[0].y - 57;
@@ -1163,23 +1188,28 @@ export class TacticalHUD {
             if (pawn === t.active)
                 f.Text('▼', projected.x, projected.y - 9, { size: 12, align: 'center', color: f.theme.gold });
         }
+        this.effects?.Draw(s.Context, (x, y, z) => l.camera.Project(new Vector3D(x, y, z), s.Width, s.Height));
+        // Floating combat text: pops in, rises and fades; colour by kind (damage, heal, heavy, miss…).
+        const stacked = new Map();
         for (const feedback of t.feedback) {
             const position = feedback.pawn.travel.position;
             const projected = l.camera.Project(new Vector3D(position.x, position.y + 1.6, position.z), s.Width, s.Height);
-            if (feedback.effect && feedback.life > 1.1) {
-                const context = s.Context;
-                context.save();
-                context.globalAlpha = Math.min(1, (feedback.life - 1.1) / 0.6);
-                context.strokeStyle = { shield: '#84caff', haste: '#f5dc82', poison: '#96dd75', magic: '#bb9cff', heal: '#87ebc0', hit: '#ffac72' }[feedback.effect];
-                context.lineWidth = 3;
-                context.beginPath();
-                context.arc(projected.x, projected.y, 12 + (1.7 - feedback.life) * 32, 0, Math.PI * 2);
-                context.stroke();
-                context.restore();
-            }
-            f.Text(feedback.text, projected.x, projected.y - (1.7 - feedback.life) * 18, {
-                size: 14, align: 'center', weight: 700, color: f.theme.gold, maxWidth: 160,
+            if (!projected.visible) continue;
+            const age = 1.7 - feedback.life, style = FloatingTextStyle(feedback);
+            const pop = style.pop && age < 0.18 ? 1 + 0.6 * (1 - age / 0.18) : 1;
+            // Several lines on one pawn at once (splash + status) stack instead of overlapping.
+            const row = stacked.get(feedback.pawn) ?? 0;
+            stacked.set(feedback.pawn, row + 1);
+            const context = s.Context;
+            context.save();
+            context.globalAlpha = Math.min(1, feedback.life / 0.4);
+            f.Text(feedback.text, projected.x + 1, projected.y - age * 22 - row * 16 + 1, {
+                size: Math.round(style.size * pop), align: 'center', weight: 800, color: 'rgba(0,0,0,0.75)', maxWidth: 180,
             });
+            f.Text(feedback.text, projected.x, projected.y - age * 22 - row * 16, {
+                size: Math.round(style.size * pop), align: 'center', weight: 800, color: style.color, maxWidth: 180,
+            });
+            context.restore();
         }
     }
 
@@ -1217,20 +1247,41 @@ export class TacticalHUD {
         if (behavior) f.Text(behavior, x + 10, y + 90, { size: 9, color: f.theme.muted, maxWidth: width - 20 });
     }
 
+    /**
+     * The title screen: a painted backdrop (no world or HUD behind it), the logo, news on wide
+     * screens and one panel: sign in, character select (signed in) or a new hero.
+     */
     DrawCharacterCreation() {
         const { level: l, screen: s, frame: f } = this;
         const network = this.network, form = network.FormVisible;
-        const width = Math.min(500, s.Width - 28), x = (s.Width - width) / 2;
+        const selecting = !form && l.signedIn && l.lobby && !l.creatingHero;
         // A player build's sign-in form has no mode row or address field, so its panel is shorter.
-        const height = form && network.Locked ? 252 : 332;
-        const y = this.LiftAboveKeyboard(Math.max(96, (s.Height - height - 12) / 2), form);
+        const height = selecting ? this.characterSelect.Height(Math.min(470, s.Width - 28)) : form && network.Locked ? 252 : 332;
+        const layout = TitleLayout(s.Width, s.Height, height);
         const context = s.Context;
-        context.save(); context.fillStyle = 'rgba(5,12,17,.42)'; context.fillRect(0, 0, s.Width, s.Height); context.restore();
+        DrawTitleBackdrop(context, s.Width, s.Height, (globalThis.performance?.now?.() ?? 0) / 1000);
+        DrawLogo(context, layout.logo);
+        if (layout.news) this.news.Draw(layout.news);
+        DrawFooter(this, ClientVersion);
+        const { x, width } = layout.panel;
+        const y = this.LiftAboveKeyboard(layout.panel.y, form);
+        if (l.resuming) {
+            // A reload of a signed-in tab: nothing to type while the session resumes.
+            f.Panel({ x, y, width, height: 92 });
+            f.Text('RESUMING YOUR SESSION…', x + width / 2, y + 40, { size: 15, align: 'center', weight: 700, color: f.theme.gold, maxWidth: width - 24 });
+            f.Text('Back to character select in a moment.', x + width / 2, y + 64, { size: 11, align: 'center', color: f.theme.muted, maxWidth: width - 24 });
+            return;
+        }
         f.Panel({ x, y, width, height });
-        f.Text('BEGIN YOUR HIGHLAND JOURNEY', s.Width / 2, y + 35, { size: 19, align: 'center', weight: 700, color: f.theme.gold, maxWidth: width - 24 });
+        if (selecting) {
+            this.characterSelect.Draw(x, y, width);
+            return;
+        }
+        const heading = form ? 'BEGIN YOUR HIGHLAND JOURNEY' : l.signedIn ? 'A NEW HERO' : 'BEGIN YOUR HIGHLAND JOURNEY';
+        f.Text(heading, x + width / 2, y + 35, { size: 19, align: 'center', weight: 700, color: f.theme.gold, maxWidth: width - 24 });
         const prompt = form ? 'Sign in to a shared world, or register a new account.'
-            : l.signedIn ? 'Signed in · name your hero and choose a calling.' : 'Name your hero and choose a calling.';
-        f.Text(l.turn.message && l.turn.message !== CreationMessage ? l.turn.message : prompt, s.Width / 2, y + 59, { size: 12, align: 'center', maxWidth: width - 24 });
+            : l.signedIn ? 'Name your hero and choose a calling.' : 'Name your hero and choose a calling.';
+        f.Text(l.turn.message && l.turn.message !== CreationMessage ? l.turn.message : prompt, x + width / 2, y + 59, { size: 12, align: 'center', maxWidth: width - 24 });
         const formLayout = network.Layout(x, y, width);
         network.DrawModes(formLayout);
         if (form) {
@@ -1268,9 +1319,12 @@ export class TacticalHUD {
             'Cleric · 42 HP · 13 MAG · 4 DEF',
         ];
         const index = archetypes.indexOf(this.selectedArchetype);
-        f.Text(callings[index], s.Width / 2, y + 198, { size: 12, align: 'center' });
+        DrawClassEmblem(s.Context, x + 40, y + 194, 16, this.selectedArchetype);
+        f.Text(callings[index], x + width / 2 + 10, y + 198, { size: 12, align: 'center', maxWidth: width - 90 });
         this.Place(this.begin, x + 16, y + 226, (width - 38) / 2, 48, !l.networkBusy);
-        this.Place(l.signedIn ? this.network.signOut : this.continue, x + 22 + (width - 38) / 2, y + 226, (width - 38) / 2, 48, true);
+        // Signed in: back to character select (or sign out with no heroes yet); offline: continue a save.
+        const back = l.signedIn ? (l.lobby ? this.backToSelect : this.network.signOut) : this.continue;
+        this.Place(back, x + 22 + (width - 38) / 2, y + 226, (width - 38) / 2, 48, true);
     }
 
     /** Backpack contents (not what is worn), narrowed by the active filter. */
@@ -1705,13 +1759,15 @@ export class TacticalHUD {
         const x = panel === 'map' || sheet || panel === 'settings' ? (s.Width - width) / 2 : 10;
         const sheetHeight = panel === 'bag' ? InventoryLayout(0, 0, width).height + 8 : panel === 'gear' ? EquipmentLayout(0, 0, width).height + 8
             : panel === 'skills' ? this.grimoire.Height(width) : panel === 'shop' ? this.merchant.Height(width) : online ? online.Height(width) : 0;
-        const y = sheet ? Math.max(10, Math.min(this.headerHeight + 16, s.Height - sheetHeight - 10)) : this.headerHeight + 16;
+        const barTop = ExplorationBarLayout(s.Width, s.Height, this.barItems?.length)[0].y - 6;
+        const y = sheet ? Math.max(10, Math.min(this.headerHeight + 16, barTop - sheetHeight, s.Height - sheetHeight - 10)) : this.headerHeight + 16;
         const heading = { hero: 'CHARACTER · ATTRIBUTES', bag: 'INVENTORY', gear: 'EQUIPMENT', skills: 'GRIMOIRE', map: 'WORLD MAP', party: 'PARTY ROSTER', shop: 'MERCHANT', settings: 'CONTROL & HUD MODE', social: 'SOCIAL', trade: 'TRADE', bank: 'VAULT · ORRIN THE BANKER' }[panel];
         const height = panel === 'settings' ? (l.controlSettings.mode === 'Personalizado' ? 372 : 244)
             : panel === 'hero' ? 366
                 : sheet ? sheetHeight
                     : panel === 'map' ? Math.min(410, Math.max(246, ExplorationBarLayout(s.Width, s.Height)[0].y - y - 10))
                     : 190;
+        this.panelRect = { x, y, width, height };
         f.Panel({ x, y, width, height });
         f.Text(heading, x + 14, y + 23, { size: 14, weight: 700, color: f.theme.gold });
         this.Place(this.panelButtons.close, x + width - 38, y + 7, 28, 28, true);
@@ -1775,14 +1831,22 @@ export class TacticalHUD {
         this.chatVisible = false;
         this.network.Hide();
         const l = this.level, s = this.screen;
-        this.DrawStatus();
-        if (l.exploring === 'creation')
+        if (l.exploring === 'creation') {
             this.DrawCharacterCreation();
-        else if (l.exploring === 'battle')
+            this.help.OnDrawn();
+            return;
+        }
+        this.DrawStatus();
+        if (l.exploring === 'battle')
             this.DrawBattle();
         else if (l.exploring === 'explore') {
             this.DrawExploration();
             this.DrawPanel();
+            // With a panel open the bottom bar stays (switch panels with a click), unless the panel covers it.
+            if (this.panel) {
+                const layout = ExplorationBarLayout(s.Width, s.Height, this.barItems.length);
+                if (!this.panelRect || this.panelRect.y + this.panelRect.height <= layout[0].y - 4) this.DrawExplorationBar(layout);
+            }
             if (!l.hud.panel) {
                 const nearest = l.NearestVendor();
                 for (const vendor of l.vendors ?? []) {
@@ -1813,6 +1877,7 @@ export class TacticalHUD {
             this.Place(this.panelButtons.return, x + 16, y + 73, width - 32, 36, true);
         }
         this.DrawRingMenu();
+        this.menu.Draw();
         this.help.OnDrawn();
         // A panel opened or the battle started: the bar is gone, so it lets go of the keyboard.
         if (!this.chatVisible && this.chatBox.isActive) this.CloseChat();
@@ -1854,6 +1919,7 @@ export class TacticalHUD {
         for (const item of this.buttons) item.button.Dispose();
         this.nameField.Dispose();
         this.chatBox.Dispose();
+        this.characterSelect.Dispose();
         this.help.Dispose();
     }
 }

@@ -28,9 +28,30 @@ export class TacticalControls {
         this.suppressWorldClick = true;
     }
 
+    /** Keys for the open game menu: up/down choose, Enter picks, Esc (or Backspace) resumes. */
+    UpdateMenu() {
+        const menu = this.level.hud.menu;
+        if (ActionManager.IsActionDown('MENU') || ActionManager.IsActionDown('CANCEL')) return menu.Close();
+        if (ActionManager.IsActionDown('UP')) return menu.Move(-1);
+        if (ActionManager.IsActionDown('DOWN')) return menu.Move(1);
+        if (ActionManager.IsActionDown('CONFIRM')) return menu.Activate();
+    }
+
+    /** Character select's keys (the sign-in form and name field type for themselves). */
+    UpdateTitle() {
+        const l = this.level, select = l.hud.characterSelect;
+        if (!l.signedIn || !l.lobby || l.creatingHero || l.hud.network?.ActiveField?.() || select?.confirming) return;
+        if (ActionManager.IsActionDown('LEFT') || ActionManager.IsActionDown('UP')) return select.Move(-1);
+        if (ActionManager.IsActionDown('RIGHT') || ActionManager.IsActionDown('DOWN')) return select.Move(1);
+        if (ActionManager.IsActionDown('CONFIRM')) return select.Activate();
+    }
+
     Update(dt) {
         const l = this.level, t = l.turn;
         if (l.exploring === 'creation' && l.hud.nameField?.isActive) return;
+        if (l.exploring === 'creation') return this.UpdateTitle();
+        // The game menu (Esc) takes every key while it is open.
+        if (l.hud.menu?.open) return this.UpdateMenu();
         // Typing in the inventory search box (and the key that ends it) never reaches the game.
         if (l.hud.search?.active || l.hud.chat?.active || l.hud.ConsumeSearchRelease?.()) return;
         if (ActionManager.IsActionDown('HELP'))
@@ -178,9 +199,14 @@ export class TacticalControls {
         }
         this.previous = direction ?? '';
         if (l.exploring === 'explore') {
-            if (ActionManager.IsActionDown('CANCEL')) {
+            if (ActionManager.IsActionDown('CANCEL') || ActionManager.IsActionDown('MENU')) {
+                // Esc closes what is open first: a panel, then a walk; with nothing open it opens the menu.
                 if (l.hud.panel)
                     l.hud.panel = null;
+                else if (l.player?.travel?.path?.length)
+                    l.CancelExploreMove();
+                else if (ActionManager.IsActionDown('MENU'))
+                    l.hud.menu?.Open();
                 else
                     l.CancelExploreMove();
                 return;
@@ -223,6 +249,10 @@ export class TacticalControls {
         if (t.phase === 'placement') {
             this.PickPlacementTile();
             if (ActionManager.IsActionDown('CONFIRM')) l.actions.StartBattle();
+            return;
+        }
+        if (t.phase === 'command' && ActionManager.IsActionDown('MENU')) {
+            l.hud.menu?.Open();
             return;
         }
         if (ActionManager.IsActionDown('CANCEL') || (this.DockTurn() && Input.instance.mouse.buttonsDown[2])) {

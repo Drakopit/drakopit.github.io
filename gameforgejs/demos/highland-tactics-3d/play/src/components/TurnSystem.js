@@ -18,7 +18,8 @@ export class TurnSystem extends Component {
     constructor(grid, pawns, sound) { super(); this.grid = grid; this.pawns = pawns; this.sound = sound; this.turnLimit = null; this.order = 'ct'; this.Reset(); }
     Reset() {
         this.phase = 'charge'; this.active = null; this.message = 'The highland watch — defeat the Ash patrol'; this.result = null; this.seed = 74;
-        this.feedback = []; this.command = 0; this.turnTime = 0; this.lastTarget = null;
+        // `effects`: what happened, for the renderer (cast / impact events it takes and clears).
+        this.feedback = []; this.effects = []; this.command = 0; this.turnTime = 0; this.lastTarget = null;
         this.round = 0; this.queue = []; this.placement = null;
     }
     /** Sets how turns come round (`TurnOrders`); change it before the battle starts. */
@@ -116,6 +117,7 @@ export class TurnSystem extends Component {
             stats.hp = Math.max(0, stats.hp - damage);
             stats[status]--;
             this.feedback.push({ pawn: actor, text: `-${damage} ${label}`, life: 1.7, effect });
+            this.effects.push({ kind: 'impact', pawn: actor, status });
             if (stats.hp === 0) {
                 this.CheckResult();
                 stats.ct = 0;
@@ -303,6 +305,7 @@ export class TurnSystem extends Component {
             stats.facing = BattleRules.Facing(stats, target.stats);
         stats.action = profile.heal || profile.shield || profile.haste || profile.magic ? 'cast' : profile.range > 1 ? 'shoot' : 'melee';
         stats.actionTime = 0.9;
+        this.effects.push({ kind: 'cast', source: this.active, target, profile });
         this.phase = 'resolve';
         this.delay = 0.35;
         this.message = this.preview.heal !== undefined
@@ -338,6 +341,7 @@ export class TurnSystem extends Component {
             if (profile.shield) this.target.stats.shield = profile.shield;
             if (profile.haste) this.target.stats.haste = profile.haste;
             this.target.stats.flash = 0.3;
+            this.effects.push({ kind: 'impact', pawn: this.target, source: this.active, profile });
             this.feedback.push({
                 pawn: this.target, text: profile.shield ? `${profile.shield} SHIELD` : 'HASTE',
                 effect: profile.shield ? 'shield' : 'haste', life: 1.7,
@@ -363,6 +367,7 @@ export class TurnSystem extends Component {
                 if (!healed) continue;
                 pawn.stats.hp += healed;
                 pawn.stats.flash = 0.3;
+                this.effects.push({ kind: 'impact', pawn, source: this.active, profile });
                 this.feedback.push({ pawn, text: `+${healed} HP`, effect: 'heal', life: 1.7 });
             }
             this.Spend(this.ability);
@@ -412,10 +417,16 @@ export class TurnSystem extends Component {
         }
         this.Spend(this.ability);
         if (hit)
-            for (const entry of affected)
-                this.feedback.push({ pawn: entry.pawn, text: `-${entry.damage}${entry.pawn === this.target && profile.expose ? ' EXPOSED' : ''}`, effect: profile.poison ? 'poison' : profile.magic ? 'magic' : 'hit', life: 1.7 });
-        else
+            for (const entry of affected) {
+                // Heavy: a quarter of the target's health or more in one blow.
+                const heavy = entry.damage > 0 && entry.damage * 4 >= entry.pawn.stats.maxHp;
+                this.feedback.push({ pawn: entry.pawn, text: `-${entry.damage}${entry.pawn === this.target && profile.expose ? ' EXPOSED' : ''}`, effect: profile.poison ? 'poison' : profile.magic ? 'magic' : 'hit', life: 1.7, heavy });
+                this.effects.push({ kind: 'impact', pawn: entry.pawn, source: this.active, profile, heavy, splash: entry.pawn === this.target && Boolean(profile.splash) });
+            }
+        else {
             this.feedback.push({ pawn: this.target, text: 'MISS', life: 1.7 });
+            this.effects.push({ kind: 'impact', pawn: this.target, source: this.active, profile, miss: true });
+        }
         this.sound.Play(hit ? 'hit' : 'select');
         if (this.CheckResult()) return;
         this.AfterAction();

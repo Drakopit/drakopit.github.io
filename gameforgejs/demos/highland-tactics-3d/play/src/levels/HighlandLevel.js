@@ -17,13 +17,32 @@ import { TacticalControls } from '../input/TacticalControls.js';
 import { TacticalHUD } from '../ui/TacticalHUD.js';
 import { ControlSettings } from '../input/ControlModes.js';
 import { HighlandActions } from '../data/HighlandActions.js';
-import { ActiveSession, EndSession, MmoClient, NetworkConfig, NormalizeServerUrl, StartSession } from '../net/MmoClient.js';
+import { ActiveSession, EndSession, ForgetSession, MmoClient, NetworkConfig, NormalizeServerUrl, RememberedSession, StartSession } from '../net/MmoClient.js';
 import { CampaignFromServer, RemoteLink } from '../net/RemoteLink.js';
 import { RemoteActions } from '../net/RemoteActions.js';
 import { HeroNameProblem } from '../net/AccountRules.js';
 import { ExistingSpawner, LocalSpawner, PackClock, ResetLocalSpawners } from '../data/LocalSpawns.js';
 
 const NetworkStorageKey = 'highland-network-v1';
+const SaveKey = 'highland-tactics-save-v1';
+
+/**
+ * The page's lifecycle, forwarded to whichever level is current (every zone and battle is a new
+ * level): hiding the tab saves an offline hero; closing it (`pagehide`) also signs an online
+ * hero out at once (`OnPageHidden`). A page restored from the back/forward cache reloads, so it
+ * never keeps playing on a session the server already ended.
+ */
+let pageLevel = null;
+function WatchPage(level) {
+    pageLevel = level;
+    if (WatchPage.installed || typeof globalThis.addEventListener !== 'function') return;
+    WatchPage.installed = true;
+    globalThis.addEventListener('pagehide', () => pageLevel?.OnPageHidden({ closing: true }));
+    globalThis.addEventListener('pageshow', event => { if (event.persisted && WatchPage.left) globalThis.location?.reload(); });
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+        if (globalThis.document.visibilityState === 'hidden') pageLevel?.OnPageHidden();
+    });
+}
 
 /** Scene composition and campaign transitions; combat rules remain in ECS components. */
 export class HighlandLevel extends Level3D {
@@ -50,6 +69,7 @@ export class HighlandLevel extends Level3D {
             }
         }
         this.controlSettings = ControlSettings(settings.mode, settings);
+        WatchPage(this);
         // Single-hero MMORPG mode: companions/party control stay in the code behind this flag
         // (config/game.config.json → gameplay.partyControlEnabled) for future party or mercenary support.
         this.partyControlEnabled = this.context.config?.gameplay?.partyControlEnabled === true;
@@ -158,6 +178,17 @@ export class HighlandLevel extends Level3D {
         this.releaseViewport = GameViewport.Bind(this.ui.Screen, { maxWidth: 1440, onResize: () => GameViewport.Align(this.ui.Screen, this.screen3D) });
         const session = ActiveSession();
         this.signedIn = Boolean(session);
+        // Character select (signed in, not in the world): the slots came with the scene, or are asked for.
+        this.lobby = this.exploring === 'creation' && session ? this.sceneParams.lobby ?? null : null;
+        this.creatingHero = false;
+        if (session) session.lobby = this.exploring === 'creation';
+        if (this.lobby) {
+            this.hud.characterSelect.Reset();
+            this.turn.message = this.sceneParams.notice ? String(this.sceneParams.notice) : '';
+        }
+        else if (this.exploring === 'creation' && session) this.RefreshLobby();
+        // A reload of a signed-in tab: back to character select without the password.
+        if (this.exploring === 'creation' && !session) this.ResumeRemembered();
         if (session && this.exploring !== 'creation') {
             this.remote = new RemoteLink(this, session);
             this.actions = new RemoteActions(this, this.remote);
@@ -188,12 +219,13 @@ export class HighlandLevel extends Level3D {
             this.turn.message = `Connecting to ${url}…`;
             client = new MmoClient(url);
             await client.Connect();
-            const reply = await client.Request(register ? 'register' : 'login', { username, password });
+            // `lobby`: stop at character select (an older server ignores it and enters the world).
+            const reply = await client.Request(register ? 'register' : 'login', { username, password, lobby: true });
             // The server's tables are the live game data (skills, items, shops, maps, arenas). A server
             // without them (an older build) leaves the snapshot in place.
             const data = await client.Request('data').catch(() => null);
             if (data?.data) ApplyGameData(data.data, 'server');
-            StartSession({ client, account: reply.account, token: reply.token, mode });
+            StartSession({ client, account: reply.account, token: reply.token, mode, address });
             try {
                 const memory = this.NetworkMemory();
                 memory[mode] = { address, username };
@@ -204,6 +236,10 @@ export class HighlandLevel extends Level3D {
             this.sound.Play('success');
             if (reply.save) {
                 this.EnterServerZone(reply.save);
+                return true;
+            }
+            if (Array.isArray(reply.characters)) {
+                this.ShowLobby(reply);
                 return true;
             }
             this.turn.message = `Signed in as ${reply.account.username} · name your hero and choose a calling.`;
@@ -221,12 +257,194 @@ export class HighlandLevel extends Level3D {
     }
 
     SignOut() {
+        return this.LogOut();
+    }
+
+    // ---------- character select ----------
+
+    /** Shows character select with the server's slots (`characters` / `session` reply). */
+    ShowLobby(reply) {
+        const session = ActiveSession();
+        if (session) session.lobby = true;
+        this.lobby = { account: session?.account?.username ?? reply.account?.username ?? '', characters: reply.characters ?? [], max: reply.max ?? 3 };
+        this.creatingHero = this.lobby.characters.length === 0;
+        this.hud.characterSelect.Reset();
+        this.hud.nameField.SetActive(false);
+        this.turn.message = this.creatingHero ? 'Name your first hero and choose a calling.' : '';
+        return true;
+    }
+
+    /** Asks the server for the slots again (after a scene change into the title screen). */
+    async RefreshLobby() {
+        const session = ActiveSession();
+        if (!session || this.networkBusy) return false;
+        try {
+            return this.ShowLobby(await session.client.Request('characters.list'));
+        }
+        catch (error) {
+            this.turn.message = `Could not load your heroes: ${error.message}`;
+            return false;
+        }
+    }
+
+    /** A reload of a tab that was signed in: resume the session (this tab only) at character select. */
+    async ResumeRemembered() {
+        const saved = RememberedSession();
+        if (!saved || this.networkBusy || this.signedIn) return false;
+        let client = null;
+        this.networkBusy = true;
+        this.resuming = true;
+        try {
+            client = new MmoClient(NormalizeServerUrl(saved.address));
+            await client.Connect();
+            const reply = await client.Request('resume', { token: saved.token, lobby: true });
+            const data = await client.Request('data').catch(() => null);
+            if (data?.data) ApplyGameData(data.data, 'server');
+            StartSession({ client, account: reply.account, token: reply.token ?? saved.token, mode: saved.mode, address: saved.address });
+            this.signedIn = true;
+            if (reply.save) return this.EnterServerZone(reply.save);
+            return this.ShowLobby(reply);
+        }
+        catch {
+            // Expired or refused: sign in again (the form keeps the username).
+            client?.Close();
+            ForgetSession();
+            this.turn.message = '';
+            return false;
+        }
+        finally {
+            this.networkBusy = false;
+            this.resuming = false;
+        }
+    }
+
+    /** Enters the world with one of the account's heroes. */
+    async PlayCharacter(characterId) {
+        const session = ActiveSession();
+        if (!session || this.networkBusy) return false;
+        this.networkBusy = true;
+        try {
+            const reply = await session.client.Request('character.select', { character: characterId });
+            session.lobby = false;
+            this.sound?.Play?.('success');
+            return this.EnterServerZone(reply.save);
+        }
+        catch (error) {
+            this.turn.message = `Could not enter the world: ${error.message}`;
+            this.sound?.Play?.('warning');
+            return false;
+        }
+        finally {
+            this.networkBusy = false;
+        }
+    }
+
+    /** An empty slot: name and calling for a new hero. */
+    NewCharacter() {
+        if (!this.lobby) return false;
+        if (this.lobby.characters.length >= this.lobby.max) {
+            this.turn.message = `An account keeps ${this.lobby.max} heroes · delete one to make room.`;
+            return false;
+        }
+        this.creatingHero = true;
+        this.hud.nameField.SetText('');
+        this.turn.message = 'Name your hero and choose a calling.';
+        return true;
+    }
+
+    /** From hero creation back to the slots. */
+    BackToCharacterSelect() {
+        if (!this.lobby) return false;
+        this.creatingHero = false;
+        this.hud.nameField.SetActive(false);
+        this.turn.message = '';
+        return true;
+    }
+
+    /** Deletes a hero; the server checks the typed name too. */
+    async DeleteCharacter(characterId, name, shown = name) {
+        const session = ActiveSession();
+        if (!session || this.networkBusy) return false;
+        this.networkBusy = true;
+        try {
+            const reply = await session.client.Request('character.delete', { character: characterId, name });
+            this.ShowLobby(reply);
+            this.creatingHero = false;
+            this.turn.message = `${shown} was deleted.`;
+            return true;
+        }
+        catch (error) {
+            this.turn.message = `Could not delete: ${error.message}`;
+            this.sound?.Play?.('warning');
+            return false;
+        }
+        finally {
+            this.networkBusy = false;
+        }
+    }
+
+    /** Game menu → Character select: the hero leaves the world (saved by the server), the account stays signed in. */
+    async LeaveToCharacterSelect() {
+        const session = ActiveSession();
+        if (!session || this.networkBusy || this.exploring === 'battle') return false;
+        this.networkBusy = true;
+        try {
+            const reply = await session.client.Request('world.leave');
+            session.lobby = true;
+            this.remote?.Detach();
+            this.remote = null;
+            ResetLocalSpawners();
+            this.LoadScene('hearthvale', { controlSettings: this.controlSettings, lobby: { account: session.account?.username ?? '', characters: reply.characters ?? [], max: reply.max ?? 3 } });
+            return true;
+        }
+        catch (error) {
+            this.turn.message = `Could not leave the world: ${error.message}`;
+            return false;
+        }
+        finally {
+            this.networkBusy = false;
+        }
+    }
+
+    /**
+     * Log out: the server ends the session (the hero leaves at once, no reconnect grace) and the
+     * game returns to the title screen. Offline, the adventure is saved first.
+     */
+    async LogOut({ notice = 'Signed out.' } = {}) {
+        const session = ActiveSession();
+        if (!session) {
+            if (this.exploring !== 'creation') {
+                this.AutoSave();
+                this.LoadScene('hearthvale', { controlSettings: this.controlSettings, notice: this.localPlay === false ? notice : 'Adventure saved.' });
+            }
+            return true;
+        }
+        this.networkBusy = true;
+        try { await Promise.race([session.client.Request('logout'), new Promise(resolve => setTimeout(resolve, 1500))]); }
+        catch { /* the socket closing ends the session anyway */ }
+        finally { this.networkBusy = false; }
+        this.remote?.Detach();
+        this.remote = null;
         EndSession();
         ResetLocalSpawners();
         ResetGameDataSource();
         this.signedIn = false;
-        if (this.exploring === 'creation') this.turn.message = 'Signed out.';
-        else this.LoadScene('hearthvale', { controlSettings: this.controlSettings });
+        this.lobby = null;
+        this.creatingHero = false;
+        if (this.exploring === 'creation') this.turn.message = notice;
+        else this.LoadScene('hearthvale', { controlSettings: this.controlSettings, notice });
+        return true;
+    }
+
+    /** Log out, then pick a server: the title screen's form, with the address field focused in development. */
+    async ChangeServer() {
+        await this.LogOut({ notice: 'Choose a server and sign in.' });
+        const network = this.hud?.network;
+        if (this.exploring === 'creation' && network && !network.Locked) {
+            if (network.mode === 'offline') network.SetMode(network.network.modes.find(mode => mode !== 'offline') ?? network.mode);
+            network.Focus(network.address);
+        }
+        return true;
     }
 
     /** Creates the hero on the server, then enters the world with the server's save. */
@@ -603,6 +821,7 @@ export class HighlandLevel extends Level3D {
         this.hud.panel = null;
         this.hud.nameField.SetActive(false);
         this.controls?.SuppressNextWorldClick();
+        this.AutoSave();
         this.sound.Play('success');
     }
 
@@ -612,9 +831,8 @@ export class HighlandLevel extends Level3D {
             this.turn.message = 'Online heroes are saved on the server after every change.';
             return true;
         }
-        this.campaign.SyncHero(this.player.stats);
         try {
-            globalThis.localStorage.setItem('highland-tactics-save-v1', JSON.stringify(this.campaign.SaveData()));
+            this.WriteLocalSave();
             this.turn.message = 'Adventure saved on this browser.';
             return true;
         }
@@ -624,11 +842,53 @@ export class HighlandLevel extends Level3D {
         }
     }
 
+    /** Writes the campaign to this browser's save; throws when storage is unavailable or full. */
+    WriteLocalSave({ sync = true } = {}) {
+        if (sync && this.player && this.exploring === 'explore') this.campaign.SyncHero(this.player.stats);
+        globalThis.localStorage.setItem(SaveKey, JSON.stringify(this.campaign.SaveData()));
+    }
+
+    /**
+     * Keeps an offline hero's browser save in step after every change (a point spent, a skill
+     * learned, a purchase, a battle, a road travelled), so closing the tab loses nothing. Online,
+     * the server saves; a player build never plays locally.
+     */
+    AutoSave(options) {
+        if (this.remote || this.localPlay === false || !this.campaign?.hero || ['creation', 'travel'].includes(this.exploring)) return false;
+        try {
+            this.WriteLocalSave(options);
+            return true;
+        }
+        catch {
+            return false;
+        }
+    }
+
+    /** A campaign change: online it goes to the server (whose save wins), offline it is saved here. */
+    Commit(type, payload = {}) {
+        if (this.remote) return this.remote.Change(type, payload);
+        this.AutoSave();
+        return Promise.resolve(null);
+    }
+
+    /**
+     * The tab is hidden (`closing` false) or closing: an offline hero is saved; a closing tab
+     * tells the server to sign the hero out now (`leave`), so it does not linger for the
+     * reconnect grace period (or keep its party).
+     */
+    OnPageHidden({ closing = false } = {}) {
+        this.AutoSave();
+        const session = ActiveSession();
+        if (!closing || !session || session.client.status !== 'open') return;
+        session.client.Request('leave').catch(() => {});
+        WatchPage.left = true;
+    }
+
     ContinueGame() {
         if (this.exploring !== 'creation' || this.signedIn || this.localPlay === false) return false;
         let campaign;
         try {
-            const saved = globalThis.localStorage.getItem('highland-tactics-save-v1');
+            const saved = globalThis.localStorage.getItem(SaveKey);
             if (!saved) throw new Error('No saved adventure found.');
             campaign = HighlandCampaign.FromSave(JSON.parse(saved));
         }
@@ -659,6 +919,7 @@ export class HighlandLevel extends Level3D {
         this.campaign.zoneId = zoneId;
         this.campaign.hero.col = position.col;
         this.campaign.hero.row = position.row;
+        this.AutoSave({ sync: false });
         this.LoadScene(zoneId, { campaign: this.campaign.SaveData(), entry: position, controlSettings: this.controlSettings });
         return true;
     }
@@ -837,7 +1098,7 @@ export class HighlandLevel extends Level3D {
             const { levels, experience, gold } = this.lootResult ?? this.actions.Loot();
             this.resultHandled = true;
             this.turn.message = levels
-                ? `VICTORY · Level ${this.campaign.hero.level}! +${levels * AttributePointsPerLevel} attribute points [C] · Return to ${this.zone.name}.`
+                ? `VICTORY · Level ${this.campaign.hero.level}! +${levels * AttributePointsPerLevel} attribute points [C] · +${levels} skill point(s) [K] · Return to ${this.zone.name}.`
                 : `VICTORY · +${experience} XP · +${gold} gold · Return to ${this.zone.name}.`;
         }
         else {
@@ -849,6 +1110,9 @@ export class HighlandLevel extends Level3D {
         }
         this.exploring = 'result';
         this.turn.enabled = false;
+        // A win keeps its XP, gold and loot even if the tab closes now; a defeat is saved on the
+        // way back to Hearthvale, once the hero has recovered (LoadZone).
+        if (this.turn.result === 'VICTORY') this.AutoSave();
     }
 
     /** Online battles end with the server's verdict: its result, rewards and save replace the local ones. */
@@ -865,7 +1129,7 @@ export class HighlandLevel extends Level3D {
         this.resultHandled = true;
         this.turn.message = settled.result === 'VICTORY'
             ? settled.levels
-                ? `VICTORY · Level ${this.campaign.hero.level}! +${settled.levels * AttributePointsPerLevel} attribute points [C] · Return to ${this.zone.name}.`
+                ? `VICTORY · Level ${this.campaign.hero.level}! +${settled.levels * AttributePointsPerLevel} attribute points [C] · +${settled.levels} skill point(s) [K] · Return to ${this.zone.name}.`
                 : `VICTORY · +${settled.experience ?? 0} XP · Return to ${this.zone.name}.`
             : 'DEFEAT · Return to Hearthvale and recover before another patrol.';
         this.exploring = 'result';
@@ -910,7 +1174,7 @@ export class HighlandLevel extends Level3D {
         if (success) {
             this.SyncEquipmentToPlayer();
             this.sound.Play('select');
-            this.remote?.Change('buy', { item });
+            this.Commit('buy', { item });
         }
     }
 
@@ -929,13 +1193,13 @@ export class HighlandLevel extends Level3D {
         if (this.player) this.player.stats.hp = this.campaign.hero.hp;
         this.turn.message = this.partyControlEnabled ? 'Rested at Hearthvale — your party is ready.' : 'Rested at Hearthvale — fully restored.';
         this.sound.Play('success');
-        this.remote?.Change('rest');
+        this.Commit('rest');
     }
 
     UsePotion() {
         const used = this.campaign.UsePotion();
         if (used && this.player) this.player.stats.hp = this.campaign.hero.hp;
-        if (used && this.exploring === 'explore') this.remote?.Change('use', { item: 'Potion' });
+        if (used && this.exploring === 'explore') this.Commit('use', { item: 'Potion' });
         this.turn.message = used ? 'Potion used · 24 HP restored.' : 'No potion needed or available.';
     }
 
@@ -951,7 +1215,7 @@ export class HighlandLevel extends Level3D {
             return false;
         }
         this.SyncEquipmentToPlayer();
-        this.remote?.Change('attribute', { id, count });
+        this.Commit('attribute', { attribute: id, count });
         this.turn.message = `${Attributes[id].label} raised · ${this.campaign.attributePoints} point(s) left.`;
         this.sound.Play('select');
         return true;
@@ -968,7 +1232,7 @@ export class HighlandLevel extends Level3D {
                 return false;
             }
             this.SyncEquipmentToPlayer();
-            this.remote?.Change('use', { item });
+            this.Commit('use', { item });
             this.turn.message = `${item} read · AP ${this.campaign.hero.apMax} · MP ${this.campaign.hero.mpMax}.`;
             this.sound.Play('success');
             return true;
@@ -1041,7 +1305,7 @@ export class HighlandLevel extends Level3D {
         this.turn.message = bought ? `${item} bought back.` : price ? `Not enough gold (${price}G).` : `${item} is not in your buyback list.`;
         if (bought) {
             this.sound.Play('select');
-            this.remote?.Change('buyback', { item });
+            this.Commit('buyback', { item });
         }
         return bought;
     }
@@ -1056,7 +1320,7 @@ export class HighlandLevel extends Level3D {
         this.turn.message = sold ? `${item} sold for ${ItemInfo[item].sell}G.` : `No ${item} to sell.`;
         if (sold) {
             this.sound.Play('select');
-            this.remote?.Change('sell', { item });
+            this.Commit('sell', { item });
         }
         return sold;
     }
@@ -1073,7 +1337,8 @@ export class HighlandLevel extends Level3D {
         if (sold) {
             this.SyncEquipmentToPlayer();
             this.sound.Play('select');
-            if (this.remote) this.remote.Change('unequip', { slot }).then(() => this.remote?.Change('sell', { item }));
+            if (this.remote) this.remote.Change('unequip', { slot }).then(() => this.Commit('sell', { item }));
+            else this.AutoSave();
         }
     }
 
@@ -1089,7 +1354,7 @@ export class HighlandLevel extends Level3D {
         this.turn.message = sold ? `${item} sold for half value.` : `No sellable ${item} in your bag.`;
         if (sold) {
             this.sound.Play('select');
-            this.remote?.Change('sell', { item });
+            this.Commit('sell', { item });
         }
         return sold;
     }
@@ -1103,7 +1368,7 @@ export class HighlandLevel extends Level3D {
             this.player.stats.mpMax = this.campaign.hero.mpMax;
             this.player.stats.unlockedSkills = [...this.campaign.unlockedSkills];
             this.turn.message = `${id} learned · ${this.campaign.skillPoints} skill points remain.`;
-            this.remote?.Change('learn', { id });
+            this.Commit('learn', { skill: id });
             this.sound.Play('success');
         }
         else
@@ -1119,10 +1384,15 @@ export class HighlandLevel extends Level3D {
         this.cameraAngle = MathExt.LerpAngle(this.cameraAngle, Math.PI / 4 + this.cameraStep * Math.PI / 2, Math.min(1, dt * 8));
         const focus = ['explore', 'travel'].includes(this.exploring) ? this.player.travel.position : { x: 0, z: 0 };
         const blend = Math.min(1, dt * 6);
-        const x = this.camera.target[0] + (focus.x - this.camera.target[0]) * blend;
-        const z = this.camera.target[2] + (focus.z - this.camera.target[2]) * blend;
-        this.camera.LookAt([x, 0, z]);
-        this.camera.SetPosition(x + Math.cos(this.cameraAngle) * 20, 14, z + Math.sin(this.cameraAngle) * 20);
+        // `cameraCenter`: the followed point without shake (the camera's own target includes it).
+        const center = this.cameraCenter ?? { x: this.camera.target[0], z: this.camera.target[2] };
+        const x = center.x + (focus.x - center.x) * blend;
+        const z = center.z + (focus.z - center.z) * blend;
+        this.cameraCenter = { x, z };
+        // Screen shake on a heavy blow: the view moves, the followed point does not.
+        const shake = this.exploring === 'battle' ? this.hud?.effects?.ShakeOffset() ?? { x: 0, z: 0 } : { x: 0, z: 0 };
+        this.camera.LookAt([x + shake.x, 0, z + shake.z]);
+        this.camera.SetPosition(x + shake.x + Math.cos(this.cameraAngle) * 20, 14, z + shake.z + Math.sin(this.cameraAngle) * 20);
         const viewTarget = Math.max(this.cameraViewTarget, 15 * this.ui.Screen.Height / this.ui.Screen.Width);
         this.camera.viewHeight = MathExt.Lerp(this.camera.viewHeight, viewTarget, Math.min(1, dt * 3));
         if (this.chunks) {
@@ -1147,8 +1417,9 @@ export class HighlandLevel extends Level3D {
         this.hud.Update(dt);
         this.controls.Update(dt);
         this.UpdateCamera(dt);
+        // A heavy blow's hit-stop slows the battle for a moment (see SpellEffects).
         if (!this.hud.help.visible)
-            super.OnUpdate(dt);
+            super.OnUpdate(this.exploring === 'battle' ? dt * (this.hud.timeScale ?? 1) : dt);
         if (!this.hud.help.visible) this.UpdatePacks();
         this.remote?.Update(dt);
         if (this.exploring === 'battle') this.FinishBattle();

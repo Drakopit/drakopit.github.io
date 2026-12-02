@@ -9,7 +9,7 @@
   "network": {
     "mode": "offline",
     "lanPort": 7878,
-    "onlineUrl": ""
+    "onlineUrl": "wss://play.highlandtactics.com/mmo"
   },
   "window": {
     "title": "Highland Tactics — GameForgeJS"

@@ -57,6 +57,15 @@ export function HeroUnit(campaign) {
 }
 
 /**
+ * How hard an encounter's units hit and how much they take (HP, attack and magic multiplier):
+ * level-1 starter patrols are gentler (×0.75), level 4 and up are tougher (×1.2).
+ * @param {number} level
+ */
+export function EncounterDifficulty(level) {
+    return level >= 4 ? 1.2 : level <= 1 ? 0.75 : 1;
+}
+
+/**
  * Every unit of an encounter on the battlefield: the hero (and, with party control, the
  * companion) on the authored ally tiles, then the encounter's composition on the enemy spawn
  * points, scaled by the encounter level.
@@ -81,7 +90,7 @@ export function BuildBattleUnits(battleData, encounter, campaign, { partyControl
         return Array.from({ length: count }, () => unit);
     });
     if (roster.length > spawnPoints.length) throw new RangeError('Encounter exceeds available battle spawn points');
-    const difficulty = encounter.level >= 4 ? 1.2 : 1;
+    const difficulty = EncounterDifficulty(encounter.level);
     return [
         ...party,
         ...roster.map((unit, index) => ({

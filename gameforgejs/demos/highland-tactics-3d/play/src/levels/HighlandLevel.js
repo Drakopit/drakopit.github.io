@@ -17,7 +17,7 @@ import { TacticalControls } from '../input/TacticalControls.js';
 import { TacticalHUD } from '../ui/TacticalHUD.js';
 import { ControlSettings } from '../input/ControlModes.js';
 import { HighlandActions } from '../data/HighlandActions.js';
-import { ActiveSession, EndSession, MmoClient, NormalizeServerUrl, StartSession } from '../net/MmoClient.js';
+import { ActiveSession, EndSession, MmoClient, NetworkConfig, NormalizeServerUrl, StartSession } from '../net/MmoClient.js';
 import { CampaignFromServer, RemoteLink } from '../net/RemoteLink.js';
 import { RemoteActions } from '../net/RemoteActions.js';
 import { HeroNameProblem } from '../net/AccountRules.js';
@@ -53,6 +53,9 @@ export class HighlandLevel extends Level3D {
         // Single-hero MMORPG mode: companions/party control stay in the code behind this flag
         // (config/game.config.json → gameplay.partyControlEnabled) for future party or mercenary support.
         this.partyControlEnabled = this.context.config?.gameplay?.partyControlEnabled === true;
+        // Local play (Offline mode, local saves, playing on after the server is lost) is for
+        // development; a player build is Online only (see NetworkConfig and DevMode).
+        this.localPlay = NetworkConfig(this.context.config).modes.includes('offline');
         // Skills, items, shops, maps and arenas come from data/snapshot.json offline, and from the
         // server's tables once signed in (see SignIn).
         if (!GameDataSource()) {
@@ -124,6 +127,7 @@ export class HighlandLevel extends Level3D {
             ? 'Choose a calling to begin your journey.'
             : `${this.zone.name} · ${this.zone.subtitle}`;
         if (settingsError) this.turn.message = settingsError;
+        if (this.sceneParams.notice && this.exploring === 'creation') this.turn.message = String(this.sceneParams.notice);
         const director = new GameObject();
         this.sound = director.AddComponent(new SoundEffects(this.context.services.get('audio')));
         this.turn.sound = this.sound;
@@ -281,8 +285,22 @@ export class HighlandLevel extends Level3D {
         if (stats) stats.unlockedSkills = [...this.campaign.unlockedSkills];
     }
 
-    /** The connection dropped: keep playing locally (nothing is saved to the server any more). */
-    OnRemoteLost() {
+    /**
+     * The connection is gone for good (reconnecting gave up, or a kick). A player build returns to
+     * the sign-in screen; in development the hero keeps playing locally (nothing is saved to the
+     * server any more).
+     */
+    OnRemoteLost(reason = 'The connection to the server closed.') {
+        if (this.localPlay === false) {
+            this.remote?.Detach();
+            this.remote = null;
+            EndSession();
+            ResetLocalSpawners();
+            ResetGameDataSource();
+            this.signedIn = false;
+            this.LoadScene('hearthvale', { controlSettings: this.controlSettings, notice: `${String(reason).replace(/[.\s]*$/, '.')} Sign in again to continue.` });
+            return;
+        }
         this.remote?.Detach();
         this.remote = null;
         this.signedIn = false;
@@ -567,6 +585,10 @@ export class HighlandLevel extends Level3D {
 
     CreateCharacter(archetype, name) {
         if (this.exploring === 'creation' && this.signedIn) return this.CreateRemoteCharacter(archetype, name);
+        if (this.exploring === 'creation' && this.localPlay === false) {
+            this.turn.message = 'Sign in to create your hero.';
+            return;
+        }
         if (this.exploring !== 'creation' || !this.campaign.CreateCharacter(archetype)) return;
         this.campaign.hero.name = String(name ?? '').trim().slice(0, 20) || 'Highland Recruit';
         this.campaign.hero.col = this.zone.spawn.col;
@@ -603,7 +625,7 @@ export class HighlandLevel extends Level3D {
     }
 
     ContinueGame() {
-        if (this.exploring !== 'creation' || this.signedIn) return false;
+        if (this.exploring !== 'creation' || this.signedIn || this.localPlay === false) return false;
         let campaign;
         try {
             const saved = globalThis.localStorage.getItem('highland-tactics-save-v1');

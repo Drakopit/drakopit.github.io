@@ -11,12 +11,35 @@ export function NativeKeyboard(options) {
     return typeof document !== 'undefined' ? options : false;
 }
 
-/** Title-screen rows of the network form, relative to the panel top. */
-export function NetworkFormLayout(x, y, width) {
+/** The host of a server URL, for display ("play.example.com"); the text itself if it does not parse. */
+export function ServerName(url) {
+    try { return new URL(url).host; }
+    catch { return String(url ?? ''); }
+}
+
+/**
+ * Title-screen rows of the network form, relative to the panel top. With more than one mode
+ * (development) there is a mode row and an address field; a player build (Online only) has
+ * neither, just a line naming the server above the username.
+ */
+export function NetworkFormLayout(x, y, width, modes = NetworkModes) {
     const inner = width - 48, half = (width - 38) / 2;
+    if (modes.length <= 1) {
+        return {
+            modes: [],
+            address: null,
+            server: { x: x + 24, y: y + 88 },
+            username: { x: x + 24, y: y + 104, width: inner, height: 32 },
+            password: { x: x + 24, y: y + 144, width: inner, height: 32 },
+            login: { x: x + 16, y: y + 190, width: half, height: 44 },
+            register: { x: x + 22 + half, y: y + 190, width: half, height: 44 },
+        };
+    }
+    const slot = (width - 32 - 6 * (modes.length - 1)) / modes.length;
     return {
-        modes: NetworkModes.map((mode, index) => ({ mode, x: x + 16 + index * ((width - 32 - 12) / 3 + 6), y: y + 72, width: (width - 32 - 12) / 3, height: 24 })),
+        modes: modes.map((mode, index) => ({ mode, x: x + 16 + index * (slot + 6), y: y + 72, width: slot, height: 24 })),
         address: { x: x + 24, y: y + 112, width: inner, height: 32 },
+        server: null,
         username: { x: x + 24, y: y + 152, width: inner, height: 32 },
         password: { x: x + 24, y: y + 192, width: inner, height: 32 },
         login: { x: x + 16, y: y + 238, width: half, height: 44 },
@@ -25,8 +48,9 @@ export function NetworkFormLayout(x, y, width) {
 }
 
 /**
- * OFFLINE / LAN / ONLINE on the title screen, the server address, username and (masked)
- * password, and LOGIN / REGISTER. Offline keeps the original local-save flow.
+ * The title screen's sign-in form: username, (masked) password, LOGIN / REGISTER. In development
+ * it adds OFFLINE / LAN / ONLINE and a server address field (Offline keeps the local-save flow);
+ * players only sign in to the configured Online server.
  */
 export class NetworkPanel {
     constructor(hud) {
@@ -35,7 +59,7 @@ export class NetworkPanel {
         this.network = NetworkConfig(level.context?.config);
         this.mode = this.network.mode;
         this.memory = level.NetworkMemory?.() ?? {};
-        this.modeButtons = NetworkModes.map(mode => hud.Button(mode.toUpperCase(), () => this.SetMode(mode)));
+        this.modeButtons = this.network.modes.map(mode => hud.Button(mode.toUpperCase(), () => this.SetMode(mode)));
         this.address = new TextBox(hud.screen, { nativeInput: NativeKeyboard({ inputMode: 'url', autocomplete: 'url', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'next' }) });
         this.address.SetPlaceholder('Server address (ws://host:7878/mmo)');
         this.address.SetMaxLength(120);
@@ -48,7 +72,7 @@ export class NetworkPanel {
         this.login = hud.Button('LOGIN', () => this.Submit(false));
         this.register = hud.Button('REGISTER', () => this.Submit(true));
         this.signOut = hud.Button('SIGN OUT', () => level.SignOut());
-        this.fields = [this.address, this.username, this.password];
+        this.fields = this.Locked ? [this.username, this.password] : [this.address, this.username, this.password];
         this.address.onSubmit = () => this.Focus(this.username);
         this.username.onSubmit = () => this.Focus(this.password);
         this.password.onSubmit = () => this.Submit(false);
@@ -56,11 +80,16 @@ export class NetworkPanel {
         this.SetMode(this.mode);
     }
 
+    /** A player build: Online only, on the configured server (no mode row, no address field). */
+    get Locked() {
+        return this.network.modes.length === 1;
+    }
+
     SetMode(mode) {
-        if (!NetworkModes.includes(mode) || this.hud.level.signedIn) return;
+        if (!this.network.modes.includes(mode) || this.hud.level.signedIn) return;
         this.mode = mode;
         const remembered = this.memory[mode] ?? {};
-        this.address.SetText(remembered.address ?? DefaultServerUrl(mode, this.network));
+        this.address.SetText(this.Locked ? this.network.onlineUrl : remembered.address ?? DefaultServerUrl(mode, this.network));
         if (remembered.username && !this.username.GetText()) this.username.SetText(remembered.username);
         for (const field of this.fields) field.SetActive(false);
     }
@@ -124,20 +153,37 @@ export class NetworkPanel {
     }
 
     Hide() {
-        for (const field of this.fields) field.SetBox(new Rectangle(-1000, -1000, 0, 0));
+        for (const field of [this.address, this.username, this.password]) field.SetBox(new Rectangle(-1000, -1000, 0, 0));
     }
 
-    /** The mode row, always shown on the title screen (locked once signed in). */
+    /** The form layout for this panel's modes (the HUD and the keyboard lift share it). */
+    Layout(x, y, width) {
+        return NetworkFormLayout(x, y, width, this.network.modes);
+    }
+
+    /** How far below the panel top `field`'s box ends, or null when it is not one of the form's. */
+    FieldBottom(field) {
+        const layout = this.Layout(0, 0, 500);
+        const rect = field === this.address ? layout.address : field === this.username ? layout.username : field === this.password ? layout.password : null;
+        return rect ? rect.y + rect.height : null;
+    }
+
+    /** The mode row on the title screen in development (locked once signed in); players have none. */
     DrawModes(layout) {
         const signedIn = this.hud.level.signedIn;
         layout.modes.forEach((slot, index) => this.hud.Place(this.modeButtons[index], slot.x, slot.y, slot.width, slot.height, !signedIn || slot.mode === this.mode, slot.mode === this.mode));
     }
 
-    /** Address, username, password and the two buttons. */
+    /** Address (development) or the server's name (players), username, password and the two buttons. */
     DrawForm(layout) {
         const { frame: f } = this.hud;
         const busy = this.hud.level.networkBusy;
-        for (const [field, rect, label] of [[this.address, layout.address, 'SERVER'], [this.username, layout.username, 'USER'], [this.password, layout.password, 'PASSWORD']]) {
+        if (layout.server) {
+            this.address.SetBox(new Rectangle(-1000, -1000, 0, 0));
+            f.Text(`SERVER  ${ServerName(this.network.onlineUrl)}`, layout.server.x, layout.server.y, { size: 9, weight: 700, color: f.theme.muted, maxWidth: layout.username.width });
+        }
+        const rows = [[this.address, layout.address, 'SERVER'], [this.username, layout.username, 'USER'], [this.password, layout.password, 'PASSWORD']].filter(([, rect]) => rect);
+        for (const [field, rect, label] of rows) {
             field.SetBox(new Rectangle(rect.x + 64, rect.y, rect.width - 64, rect.height));
             field.DrawCursor();
             f.Text(label, rect.x, rect.y + rect.height * 0.62, { size: 9, weight: 700, color: f.theme.muted, maxWidth: 60 });
@@ -147,6 +193,6 @@ export class NetworkPanel {
     }
 
     Dispose() {
-        for (const field of this.fields) field.Dispose();
+        for (const field of [this.address, this.username, this.password]) field.Dispose();
     }
 }

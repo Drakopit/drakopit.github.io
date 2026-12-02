@@ -44,7 +44,10 @@ export function TradeLayout(x, y, width) {
     return { mine, theirs, offerRows, bag, bagTitle: { x: x + 14, y: bagTop - 8 }, gold, buttons, message: { x: x + 14, y: buttonsY + 48 }, height: buttonsY + 60 - y };
 }
 
-/** Vault rectangles: the three tab buttons, a 6×4 slot grid, the bag list and the gold buttons. */
+/**
+ * Vault rectangles: the three tab buttons, a 6×4 slot grid, the bag list (under a short title),
+ * the gold buttons, then a full-width how-to line and the message line.
+ */
 export function BankLayout(x, y, width, tabs = 3, slotsPerTab = 24) {
     const gridWidth = Math.min(300, width * 0.55), cell = (gridWidth - (BankColumns - 1) * 4) / BankColumns;
     const tabWidth = (gridWidth - 4 * (tabs - 1)) / tabs;
@@ -60,8 +63,11 @@ export function BankLayout(x, y, width, tabs = 3, slotsPerTab = 24) {
     const gold = [...GoldSteps.map(step => step), ...GoldSteps.map(step => -step)].map((step, index) => ({
         step, x: x + 12 + index * (goldWidth + 4), y: goldTop, width: goldWidth, height: 26,
     }));
-    return { tabs: tabRects, slots, bag, bagTitle: { x: bagX + 2, y: y + 76 }, gold, message: { x: x + 14, y: goldTop + 46 }, height: goldTop + 58 - y };
+    return { tabs: tabRects, slots, bag, bagTitle: { x: bagX + 2, y: y + 76 }, gold, hint: { x: x + 14, y: goldTop + 44 }, message: { x: x + 14, y: goldTop + 60 }, height: goldTop + 72 - y };
 }
+
+/** The vault's how-to line, under the gold buttons (the bag column is too narrow for it on a phone). */
+export const BankHint = 'Tap a bag item to deposit the stack · tap a vault slot to withdraw it.';
 
 /** Party frame rectangle (top left, under the status header), one row per member. */
 export function PartyFrameLayout(x, y, members) {
@@ -346,7 +352,7 @@ export class BankPanel {
             f.Text(String(entry.count), rect.x + rect.width - 4, rect.y + rect.height - 4, { size: 9, align: 'right', weight: 700 });
         });
         this.bag = hud.level.campaign.BagItems().filter(item => (hud.level.campaign.inventory?.[item.name] ?? 0) > 0);
-        f.Text('YOUR BAG · click deposits the stack · click a vault slot to withdraw it', layout.bagTitle.x, layout.bagTitle.y, { size: 9, color: f.theme.muted, maxWidth: width - (layout.bagTitle.x - x) - 12 });
+        f.Text(this.bag.length ? 'YOUR BAG' : 'YOUR BAG · empty', layout.bagTitle.x, layout.bagTitle.y, { size: 9, weight: 700, color: f.theme.muted, maxWidth: width - (layout.bagTitle.x - x) - 12 });
         this.bagStart = Math.max(0, Math.min(this.bagStart, Math.max(0, this.bag.length - BankBagRows)));
         this.bag.slice(this.bagStart, this.bagStart + BankBagRows).forEach((item, index) => {
             const rect = layout.bag[index];
@@ -357,6 +363,7 @@ export class BankPanel {
             const rect = layout.gold[index];
             hud.Place(item, rect.x, rect.y, rect.width, rect.height, true);
         });
+        f.Text(BankHint, layout.hint.x, layout.hint.y, { size: 9, color: f.theme.muted, maxWidth: width - 28 });
         f.Text(hud.level.turn.message, layout.message.x, layout.message.y, { size: 9, color: f.theme.gold, maxWidth: width - 28 });
     }
 }

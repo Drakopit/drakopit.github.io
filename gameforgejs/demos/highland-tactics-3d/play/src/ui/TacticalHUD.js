@@ -1221,15 +1221,17 @@ export class TacticalHUD {
         const { level: l, screen: s, frame: f } = this;
         const network = this.network, form = network.FormVisible;
         const width = Math.min(500, s.Width - 28), x = (s.Width - width) / 2;
-        const y = this.LiftAboveKeyboard(Math.max(96, (s.Height - 344) / 2), form);
+        // A player build's sign-in form has no mode row or address field, so its panel is shorter.
+        const height = form && network.Locked ? 252 : 332;
+        const y = this.LiftAboveKeyboard(Math.max(96, (s.Height - height - 12) / 2), form);
         const context = s.Context;
         context.save(); context.fillStyle = 'rgba(5,12,17,.42)'; context.fillRect(0, 0, s.Width, s.Height); context.restore();
-        f.Panel({ x, y, width, height: 332 });
+        f.Panel({ x, y, width, height });
         f.Text('BEGIN YOUR HIGHLAND JOURNEY', s.Width / 2, y + 35, { size: 19, align: 'center', weight: 700, color: f.theme.gold, maxWidth: width - 24 });
         const prompt = form ? 'Sign in to a shared world, or register a new account.'
             : l.signedIn ? 'Signed in · name your hero and choose a calling.' : 'Name your hero and choose a calling.';
         f.Text(l.turn.message && l.turn.message !== CreationMessage ? l.turn.message : prompt, s.Width / 2, y + 59, { size: 12, align: 'center', maxWidth: width - 24 });
-        const formLayout = NetworkFormLayout(x, y, width);
+        const formLayout = network.Layout(x, y, width);
         network.DrawModes(formLayout);
         if (form) {
             network.DrawForm(formLayout);
@@ -1247,7 +1249,7 @@ export class TacticalHUD {
         const active = form ? network.ActiveField() : this.nameField.isActive ? this.nameField : null;
         const inset = active ? TextBox.KeyboardInset?.(this.screen) ?? 0 : 0;
         if (!(inset > 0)) return y;
-        const bottom = new Map([[network.address, 144], [network.username, 184], [network.password, 224], [this.nameField, 144]]).get(active);
+        const bottom = active === this.nameField ? 144 : network.FieldBottom(active) ?? 144;
         return Math.max(44 - bottom, Math.min(y, this.screen.Height - inset - 12 - bottom));
     }
 

@@ -13489,6 +13489,72 @@
           }
         }
       }
+    },
+    {
+      "id": "encounter_mistfell-strays",
+      "name": "Lv 1 Fog Strays",
+      "type": "MeshInstance3D",
+      "layer": "encounters",
+      "transform": {
+        "position": [
+          -5.75,
+          0.93,
+          -1.15
+        ],
+        "scale": [
+          0.16,
+          0.88,
+          0.16
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "type": "cube",
+          "size": 1
+        },
+        "Material": {
+          "type": "unlit",
+          "color": [
+            1,
+            0.35,
+            0.24,
+            1
+          ]
+        },
+        "Data": {
+          "encounter": {
+            "col": 5,
+            "row": 7,
+            "id": "mistfell-strays",
+            "name": "Fog Strays",
+            "level": 1,
+            "difficulty": "EVEN",
+            "composition": [
+              {
+                "name": "Ash Hound",
+                "count": 2
+              },
+              {
+                "name": "Ash Scout",
+                "count": 1
+              }
+            ],
+            "leaderStyle": "wolf",
+            "loot": [
+              {
+                "item": "Mist Herb",
+                "count": 1
+              }
+            ],
+            "firstClear": [
+              {
+                "item": "Potion",
+                "count": 2
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

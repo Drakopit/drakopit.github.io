@@ -16,13 +16,38 @@ export const KickedCode = 4001;
 export const ReconnectDelays = Object.freeze([500, 1000, 2000, 4000, 8000]);
 export const ReconnectBudgetMs = 60_000;
 
-/** The `network` section of config/game.config.json, with defaults for anything missing. */
-export function NetworkConfig(config) {
+const PrivateIPv4 = /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
+
+/**
+ * True when the game runs for development or testing rather than for players: outside a web page
+ * (Node tests, `file:`, the editor's `tauri:` origin), on localhost, `*.localhost`, a private LAN
+ * address or `*.local` (the LAN dev server), or with `?dev=1`. `?dev=0` previews the player build
+ * from a dev host.
+ */
+export function DevMode(location = globalThis.location) {
+    if (!location?.protocol?.startsWith('http')) return true;
+    const flag = new URLSearchParams(location.search ?? '').get('dev');
+    if (flag !== null) return flag !== '0';
+    const host = String(location.hostname ?? '').replace(/^\[|\]$/g, '').toLowerCase();
+    return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.endsWith('.local') || PrivateIPv4.test(host);
+}
+
+/**
+ * The `network` section of config/game.config.json, with defaults for anything missing. Players
+ * get Online only, on `onlineUrl`. Offline, LAN and a custom address are for development (see
+ * `DevMode`, or `network.dev: true` for a dev build), and for a build with no `onlineUrl`.
+ */
+export function NetworkConfig(config, location = globalThis.location) {
     const network = config?.network ?? {};
+    const onlineUrl = typeof network.onlineUrl === 'string' ? network.onlineUrl.trim() : '';
+    const dev = network.dev === true || DevMode(location);
+    const modes = dev || !onlineUrl ? NetworkModes : Object.freeze(['online']);
     return {
-        mode: NetworkModes.includes(network.mode) ? network.mode : 'offline',
+        mode: modes.length === 1 ? 'online' : NetworkModes.includes(network.mode) ? network.mode : 'offline',
         lanPort: Number.isInteger(network.lanPort) && network.lanPort > 0 && network.lanPort < 65536 ? network.lanPort : 7878,
-        onlineUrl: typeof network.onlineUrl === 'string' ? network.onlineUrl : '',
+        onlineUrl,
+        dev,
+        modes,
     };
 }
 

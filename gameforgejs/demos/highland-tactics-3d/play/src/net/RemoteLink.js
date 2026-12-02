@@ -187,11 +187,14 @@ export class RemoteLink {
         this.Message(`Server: ${error.message}`);
     }
 
-    /** The connection is gone: the level keeps working offline from here, without saving. */
+    /**
+     * The connection is gone. In development the level keeps working offline from here, without
+     * saving; a player build goes back to the sign-in screen (see HighlandLevel.OnRemoteLost).
+     */
     Lost(reason) {
         if (this.status === 'lost') return;
         this.status = 'lost';
-        this.Message(`${reason} · Playing offline now.`);
+        if (this.level.localPlay !== false) this.Message(`${reason} · Playing offline now.`);
         this.level.OnRemoteLost?.(reason);
     }
 

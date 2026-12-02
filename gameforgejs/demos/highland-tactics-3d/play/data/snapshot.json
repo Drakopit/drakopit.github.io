@@ -1484,11 +1484,18 @@
         {
           "id": "mistfell-hounds",
           "level": 2
+        },
+        {
+          "id": "mistfell-strays",
+          "level": 1
         }
       ],
       "other_encounters": [
         {
           "id": "mistfell-hounds"
+        },
+        {
+          "id": "mistfell-strays"
         }
       ],
       "sort_order": 1
